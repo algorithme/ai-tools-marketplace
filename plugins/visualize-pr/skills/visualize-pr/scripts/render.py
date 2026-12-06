@@ -134,7 +134,7 @@ def package_map(pr, coverage):
     return f'<div class="pkgmap">{dirs}{root}</div>'
 
 
-def file_data(pr):
+def file_data(pr, notes):
     budget, out = PATCH_BUDGET, {}
     for f in pr["files"]:
         anchor = hashlib.sha256(f["path"].encode()).hexdigest()
@@ -151,6 +151,7 @@ def file_data(pr):
             budget -= len(patch)
         out[f["path"]] = {
             "s": f["status"], "a": f["additions"], "d": f["deletions"], "p": patch, "note": note,
+            "n": notes.get(f["path"]),
             "prev": f.get("previous_path"), "pr": f'{pr["url"]}/files#diff-{anchor}',
             "blob": None if f["status"] == "D" else f.get("blob_url"),
         }
@@ -173,6 +174,19 @@ def main():
         errors.append("`context` is required: one or two lines on what the PR does and why.")
     elif len(context) > 320:
         warnings.append(f"`context` is {len(context)} characters; keep it to one or two lines.")
+    notes = spec.get("file_notes") or {}
+    for path, note in notes.items():
+        lines = [note] if isinstance(note, str) else note
+        if path not in files:
+            warnings.append(f"file_notes: {path} is not changed by this PR.")
+        elif not isinstance(lines, list) or not all(isinstance(x, str) and x.strip() for x in lines):
+            errors.append(f"file_notes: {path} must be a string or a list of strings.")
+        elif len(lines) > 3 or sum(sentence_count(x) for x in lines) > 3:
+            warnings.append(f"file_notes: {path} is long; one line, or up to three short bullets.")
+    unnoted = [f["path"] for f in pr["files"] if f["category"] != "noise" and f["path"] not in notes]
+    if unnoted:
+        warnings.append(f"file_notes: {len(unnoted)} changed files have no note (their pop-up shows only the diff): "
+                        + ", ".join(unnoted[:20]) + (" …" if len(unnoted) > 20 else ""))
     steps = spec.get("steps") or []
     if not steps:
         errors.append("`steps` must list at least one tour stop.")
@@ -238,7 +252,7 @@ def main():
             print("error:", e, file=sys.stderr)
         sys.exit(1)
 
-    data = json.dumps(file_data(pr), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    data = json.dumps(file_data(pr, notes), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     page = fill(
         template("page.html"),
         page_title=esc(f"PR #{pr['number']} · {pr['title']}"), repo=esc(pr["repo"]), number=pr["number"],

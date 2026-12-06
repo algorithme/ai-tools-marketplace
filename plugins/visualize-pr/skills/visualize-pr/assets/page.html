@@ -108,6 +108,8 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .dlg-head h3{margin:0;font:500 15px var(--mono);overflow-wrap:anywhere}
 .dlg-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:6px;font-size:14px}
 .dlg-body{padding:12px 20px 20px}
+.file-sum{background:var(--ctx-bg);border-radius:8px;padding:12px 16px;margin:4px 0 16px;max-width:86ch}
+.file-sum .kind{margin:0 0 4px}.file-sum p,.file-sum ul{margin:0}.file-sum ul{padding-left:18px}.file-sum li+li{margin-top:2px}
 .patch{font:12.5px/1.6 var(--mono);overflow-x:auto}
 .ln{display:grid;grid-template-columns:44px 44px max-content;white-space:pre}
 .ln span{color:var(--muted);text-align:right;padding-right:10px;user-select:none}
@@ -150,7 +152,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
   <div class="dlg-head"><div><p class="kind" id="file-meta"></p><h3 id="file-title"></h3>
     <p class="dlg-links"><a id="file-pr" href="#">Open in pull request</a><a id="file-blob" href="#">View file at head</a></p></div>
     <button type="button" class="ghost" data-close>Close</button></div>
-  <div class="dlg-body"><p id="file-note" class="kind"></p><div class="patch" id="file-patch"></div></div>
+  <div class="dlg-body"><div class="file-sum" id="file-sum" hidden><p class="kind">What changed</p><div id="file-sum-body"></div></div>
+    <p id="file-note" class="kind"></p><div class="patch" id="file-patch"></div></div>
 </dialog>
 <dialog id="zoom-dlg" aria-labelledby="zoom-title">
   <div class="dlg-head"><h3 id="zoom-title"></h3><button type="button" class="ghost" data-close>Close</button></div>
@@ -289,6 +292,15 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
     const blob = document.getElementById('file-blob');
     blob.hidden = !f.blob;
     if (f.blob) blob.href = f.blob;
+    const sum = document.getElementById('file-sum'), lines = [].concat(f.n || []);
+    sum.hidden = !lines.length;
+    const body = lines.length > 1 ? document.createElement('ul') : document.createElement('div');
+    for (const line of lines) {
+      const item = document.createElement(lines.length > 1 ? 'li' : 'p');
+      line.split('`').forEach((part, i) => item.append(i % 2 ? cell('code', part) : part));
+      body.append(item);
+    }
+    document.getElementById('file-sum-body').replaceChildren(body);
     document.getElementById('file-note').textContent = f.p ? '' : f.note;
     const patch = document.getElementById('file-patch');
     if (f.p) renderPatch(f.p, patch); else patch.replaceChildren();

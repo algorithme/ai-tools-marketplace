@@ -45,8 +45,10 @@ config/ci, docs, test, noise. The categories come from paths, so treat them as h
 Read the intent first, in `pr.json`: the description, commit messages, linked issues and the discussion.
 That is where "why" comes from. Then read the diffs from the outside in: persistence, data model, the
 code that uses them, and the entry points (API, CLI, jobs). Tests are useful to confirm behaviour, and
-they are not themselves stops. Read whole files at head when a diff lacks the context (a class's other
-fields, the enum a status belongs to). Use a local checkout when you are in the repository, otherwise
+they are not themselves stops. As you finish each diff, jot down in a line what changed in that
+file: those lines become the file notes in step 5. Read whole files at head when a diff lacks the
+context (a class's other fields, the enum a status belongs to). Use a local checkout when you are in
+the repository, otherwise
 `gh api -H "Accept: application/vnd.github.raw" "repos/<repo>/contents/<path>?ref=<head_sha>"`.
 
 For large PRs, follow `references/reading-prs.md` (budgets, clustering, parallel readers). It also
@@ -111,7 +113,14 @@ The essentials:
       "files": ["src/ocr/types.rs", "src/ocr/repository.rs"]
     },
     { "kind": "package", "title": "Where the changes land", "story": "..." }
-  ]
+  ],
+  "file_notes": {
+    "src/ocr/repository.rs": "New module: `upsert_result` inserts or replaces the OCR row of an image.",
+    "src/queue/analyze_image.rs": [
+      "On success, opens a transaction around `upsert_result` and `set_status_tx`.",
+      "The old `set_status(pool)` call on that path is removed."
+    ]
+  }
 }
 ```
 
@@ -126,6 +135,11 @@ The essentials:
   a chip that opens its diff. Exact paths from `pr.json`.
 - A `package` stop needs no diagram: the renderer draws the package map. If you leave it out, it is
   appended as the last stop.
+- **file_notes** gives every changed file, except generated and lock files, a lean summary of what
+  changed in it: one line, or up to three short bullets. Use neutral verbs ("adds", "now calls",
+  "removes") and name the types, functions, columns or keys involved. The file's pop-up shows the note
+  above its diff, and on its own when the diff is too large to embed. Write each note from the diff
+  you read, never from the file name.
 
 ## 6. Render and check
 
@@ -135,7 +149,7 @@ python3 $SKILL/scripts/check_render.py <work>/index.html --screenshot <work>/sho
 ```
 
 `render.py` stops on spec errors. It warns about unknown file paths, stories or reasons longer than
-two sentences, and changed files that no stop covers. Use the last list to make sure no meaningful
+two sentences, changed files without a note, and changed files that no stop covers. Use the last list to make sure no meaningful
 change is missing from the tour: tests, styles, docs and tooling can stay map-only.
 
 `check_render.py` renders the page in headless Chrome at laptop width. It names each diagram Mermaid

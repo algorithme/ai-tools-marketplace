@@ -37,7 +37,8 @@ config and noise do not make a PR large, although they still appear in the packa
 4. When clusters are independent and the PR is very large, read them in parallel with sub-agents.
    Give each one its cluster's file list, `pr.json` and the patches directory. Ask for facts, not prose:
    types and their members, tables and columns, calls between components, and states and transitions,
-   each marked added, changed or removed with file and line. You draw from the facts they return.
+   each marked added, changed or removed with file and line. Also ask for a one-line note per file
+   on what changed in it. You draw from the facts they return and use their notes as `file_notes`.
 
 ### When GitHub omits a diff
 

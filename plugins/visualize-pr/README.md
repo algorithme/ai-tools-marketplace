@@ -2,7 +2,7 @@
 
 Turn a GitHub pull request of any size into one page a reviewer can follow: a one-line context, then a
 guided tour of numbered stops, each with a UML diagram colour-coded by what the PR added, changed or
-removed. Every changed file opens as a diff pop-up. The page is published as a Claude artifact and
+removed. Every changed file opens as a pop-up: a short note on what changed in it, then its diff. The page is published as a Claude artifact and
 linked at the top of the PR description.
 
 It is a visualisation, not a review: it shows what changed and, when the PR says so, why. It never
