@@ -1,0 +1,20 @@
+%% USE CASE DIAGRAM: who can now do what. Use it when the PR adds, changes or removes a capability
+%% a person or external system sees (endpoint, command, screen, job trigger).
+%% Actors ((Name)) sit outside the system boundary; use cases ([Verb phrase]) sit inside it.
+%% Lines from actor to use case are plain ---; «include» / «extend» are dotted arrows with that label.
+%% Change: :::added / :::modified / :::removed on use cases; unmarked = existing and untouched.
+flowchart LR
+  user((Member))
+  admin((Admin))
+  subgraph system[Neogram]
+    direction TB
+    upload([Upload an image])
+    search([Search images by their text]):::added
+    status([See processing status]):::modified
+    export([Export OCR as CSV]):::removed
+  end
+  user --- upload
+  user --- search
+  user --- status
+  admin --- export
+  search -.->|«include»| status

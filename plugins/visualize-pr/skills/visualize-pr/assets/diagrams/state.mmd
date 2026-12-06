@@ -1,0 +1,15 @@
+%% STATE MACHINE DIAGRAM: a lifecycle the PR changes (status column, enum, job or connection state).
+%% Every state of the machine appears; transitions are labelled event [guard] / effect.
+%% Change on states: class name added / modified / removed at the end; tag transitions «new» «changed» «removed».
+%% State ids have no spaces: state "Waiting for OCR" as waiting
+stateDiagram-v2
+  direction LR
+  [*] --> pending
+  pending --> processing : worker picks up
+  processing --> ready : OCR stored «new»
+  processing --> failed : OCR 4xx
+  processing --> pending : OCR 5xx / retry
+  failed --> pending : manual retry «removed»
+  ready --> [*]
+  class ready added
+  class failed modified
