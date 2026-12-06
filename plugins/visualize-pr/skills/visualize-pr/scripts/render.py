@@ -41,6 +41,12 @@ def prose(text):
     return re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(text))
 
 
+def sentence_count(text):
+    """Rough count of sentences in prose; `code` spans are ignored."""
+    plain = re.sub(r"`[^`]*`", "x", text or "").strip()
+    return len(re.findall(r"[.!?](?=\s|$)", plain)) or (1 if plain else 0)
+
+
 def template(name):
     return (ASSETS / name).read_text(encoding="utf-8")
 
@@ -118,7 +124,7 @@ def package_map(pr, coverage):
         if label is None:
             return inner
         n = count(node)
-        is_open = " open" if depth < 2 or n <= 12 else ""
+        is_open = " open" if len(pr["files"]) <= 80 or depth < 2 or n <= 12 else ""
         return (f'<details class="pkg"{is_open}><summary>{esc(label.rstrip("/"))}<small>{n} file{"s" if n != 1 else ""}</small>'
                 f"</summary>{inner}</details>")
 
@@ -193,8 +199,9 @@ def main():
         for key in ("title", "story"):
             if not (step.get(key) or "").strip():
                 errors.append(f"{where}: `{key}` is required.")
-        if len(step.get("story") or "") > 420:
-            warnings.append(f"{where}: story is long; two sentences carry a stop.")
+        for key in ("story", "why"):
+            if sentence_count(step.get(key)) > 2 or len(step.get(key) or "") > 420:
+                warnings.append(f"{where}: {key} runs past two sentences; cut it to two and let the diagram carry the rest.")
         if kind == "package":
             body = package_map(pr, coverage)
         else:
@@ -237,8 +244,9 @@ def main():
         page_title=esc(f"PR #{pr['number']} · {pr['title']}"), repo=esc(pr["repo"]), number=pr["number"],
         pr_url=esc(pr["url"]), title=prose(pr["title"]), author=esc(pr.get("author") or "unknown"),
         base=esc(pr["base"]), head=esc(pr["head"]), state=esc(pr["state"].lower()), context=prose(context),
-        changed_files=pr["changed_files"], additions=pr["additions"], deletions=pr["deletions"],
-        commit_count=len(pr.get("commits") or []), stop_count=len(stops), route="".join(route), stops="".join(stops),
+        changed_files=pr["changed_files"], file_word="file" if pr["changed_files"] == 1 else "files",
+        additions=pr["additions"], deletions=pr["deletions"], commit_count=len(pr.get("commits") or []),
+        commit_word="commit" if len(pr.get("commits") or []) == 1 else "commits", stop_count=len(stops), route="".join(route), stops="".join(stops),
         data_json=data, head_sha=esc(pr["head_sha"][:9]), generated=date.today().isoformat(),
     )
     out = args.out or args.work / "index.html"

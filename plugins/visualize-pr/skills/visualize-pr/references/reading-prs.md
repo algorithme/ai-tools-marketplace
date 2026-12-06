@@ -17,7 +17,8 @@ motive presented as the author's intent misleads the reviewer more than a missin
 
 ## Budgets by size
 
-Count only non-noise files and lines from the triage.
+Count the files and lines in the triage's persistence, model, api and code groups. Tests, styles, docs,
+config and noise do not make a PR large, although they still appear in the package map.
 
 | Size | Approach |
 |---|---|

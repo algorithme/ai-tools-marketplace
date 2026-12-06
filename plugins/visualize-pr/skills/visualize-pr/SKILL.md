@@ -63,7 +63,7 @@ diagram. Order the stops as a path from the outside in, so each stop sets up the
 | `usecase` | adds, changes or removes something a user or external system can do | `usecase.mmd` |
 | `package` | always: generated map of every changed file, nothing to draw | – |
 | `class` | changes the data model, adds types, changes inheritance or composition | `class.mmd` |
-| `er` | adds or alters tables, columns, keys, indexes or migrations | `er.mmd` |
+| `er` | adds or alters tables, columns, keys or indexes (other schema objects: see `references/diagrams.md`) | `er.mmd` |
 | `sequence` | adds or changes a flow between components (request, job, event) | `sequence.mmd` |
 | `state` | changes a lifecycle: a status enum, a job or connection state | `state.mmd` |
 | `activity` | adds or changes an algorithm, decision or pipeline inside one component | `activity.mmd` |
@@ -85,9 +85,12 @@ change colours, the size budget and the Mermaid syntax traps.
 The essentials:
 - Mark every changed box `added`, `modified` or `removed`; unmarked boxes are unchanged context. Show
   only the context a reader needs to place the change (direct neighbours), not the whole system.
-- Tag changed members, columns, messages and arrows at the end of their text: `«new»`, `«changed»`, `«removed»`.
+- Tag changed members, columns, messages and arrows at the end of their line: `«new»`, `«changed»`,
+  `«removed»`. Only that line is coloured, so a box with one new line stays readable.
 - Label every arrow with a verb or the key it uses. Draw names exactly as the code spells them.
 - At most about 15 boxes or 8 participants per diagram. Split anything bigger into several stops.
+- Lay diagrams out top to bottom (`TB`) unless they are short chains. Wide diagrams shrink their text
+  or scroll sideways, and the check in step 6 flags them.
 - Draw only what the code shows. If something is unclear, leave it out rather than guess.
 
 ## 5. Write the tour spec
@@ -114,9 +117,11 @@ The essentials:
 
 - **title** states the point as a plain headline ("Images reach ready only once OCR is stored"), not the
   diagram type: the kind label is printed above it.
-- **story** connects the stop to the previous one in one or two sentences. Do not restate what the diagram shows.
-- **why** only when the PR description, a commit, an issue, a comment or a code comment states the reason.
-  Never infer a motive. Leave `why` out when no source gives one.
+- **story** connects the stop to the previous one in two sentences at most. Do not restate what the
+  diagram shows: if it takes a third sentence, the diagram is missing something.
+- **why** only when the PR states the reason, in one or two sentences. Sources are the description,
+  commits, issues, comments, and the ADRs, plans, docs or code comments the PR itself adds. Never infer
+  a motive, even a plausible one. Leave `why` out when no source gives one.
 - **files** lists the changed files a reader should open for this stop, in reading order. Each one becomes
   a chip that opens its diff. Exact paths from `pr.json`.
 - A `package` stop needs no diagram: the renderer draws the package map. If you leave it out, it is
@@ -129,17 +134,22 @@ python3 $SKILL/scripts/render.py <work>                 # writes <work>/index.ht
 python3 $SKILL/scripts/check_render.py <work>/index.html --screenshot <work>/shot.png
 ```
 
-`render.py` stops on spec errors and warns about unknown file paths and changed files that no stop
-covers. Use that list to make sure no meaningful change is missing from the tour: tests, docs and
-tooling can stay map-only. `check_render.py` renders the page in headless Chrome and names each
-diagram Mermaid could not draw, with the parser's message. Fix those diagrams and run both scripts
-again until the check reports `ok`. Then look at the screenshot once. If no browser is available
-(exit 2), say so in the report.
+`render.py` stops on spec errors. It warns about unknown file paths, stories or reasons longer than
+two sentences, and changed files that no stop covers. Use the last list to make sure no meaningful
+change is missing from the tour: tests, styles, docs and tooling can stay map-only.
+
+`check_render.py` renders the page in headless Chrome at laptop width. It names each diagram Mermaid
+could not draw (error, with the parser's message) and each diagram too wide to read without scrolling
+(warning). Fix both and run the two scripts again until the check reports `ok` with no warnings, unless
+a diagram truly needs its width. Then look at every screenshot slice (`shot-1.png`, `shot-2.png` ...)
+once, top to bottom: a stop you have not looked at is a stop you have not checked. If no browser is
+available (exit 2), say so in the report.
 
 ## 7. Publish the artifact
 
-Call the artifacts `guide` tool with topic `pages` once per session before the first publish. The page is
-already designed, so publish it as it is. In the PR description, look for an existing block between
+Once per session before the first publish, call the artifacts `guide` tool with intent `other` (no
+artifact type applies: this is a plain page), then with topic `pages`. The page is already designed,
+so publish it as it is. In the PR description, look for an existing block between
 `<!-- visualize-pr:start -->` and `<!-- visualize-pr:end -->` that holds a claude.ai artifact link.
 
 - **No block:** `publish_files` with `files: [{"as": "index.html", "path": "<work>/index.html"}]`, title

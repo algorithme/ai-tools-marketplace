@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-
 a{color:inherit;text-underline-offset:3px}
 code{font:500 .88em var(--mono);overflow-wrap:anywhere}
 pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:24px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(3vw,16px)}
 .top{padding:clamp(28px,4vw,56px) 0 20px;border-bottom:1px solid var(--line)}
 .meta{margin:0 0 10px;color:var(--muted);font-size:14px}
 .meta a{color:var(--ink);font-weight:500}
@@ -41,7 +41,7 @@ h1{font-weight:500;font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 
 .sw i{width:22px;height:14px;border-radius:3px;border:1.5px solid}
 .sw .a{background:var(--add-bg);border-color:var(--add)}.sw .m{background:var(--mod-bg);border-color:var(--mod)}
 .sw .d{background:var(--del-bg);border-color:var(--del);border-style:dashed}.sw .c{background:var(--ctx-bg);border-color:var(--ctx)}
-.tour{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding-top:28px;padding-bottom:64px}
+.tour{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;padding-top:28px;padding-bottom:64px}
 .route ol{list-style:none;margin:0;padding:0;position:sticky;top:24px}
 .route ol::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;width:2px;background:var(--line)}
 .route li{position:relative}
@@ -59,6 +59,8 @@ h2{font-weight:500;font-size:clamp(22px,2.4vw,28px);line-height:1.15;margin:0;te
 .why b{color:var(--ink);font-weight:600}
 figure{margin:18px 0 0}
 .mmd{overflow-x:auto;padding:12px 0}
+.mmd.wide{background:linear-gradient(to left,var(--panel) 30%,transparent) right/48px 100% no-repeat local,radial-gradient(farthest-side at 100% 50%,rgb(0 0 0/.18),transparent) right/16px 100% no-repeat scroll}
+.wide-note{display:none;color:var(--ink)}figure:has(.mmd.wide) .wide-note{display:inline}
 .mmd svg{display:block;margin:0 auto;height:auto}
 .mmd-src{font:13px/1.5 var(--mono);background:var(--ctx-bg);padding:12px;border-radius:8px}
 .render-error{color:var(--del);font-size:14px}
@@ -127,8 +129,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
     <h1>{{title}}</h1>
     <p class="context">{{context}}</p>
     <div class="facts">
-      <span><b>{{changed_files}}</b> files</span><span class="a">+{{additions}}</span><span class="d">−{{deletions}}</span>
-      <span><b>{{commit_count}}</b> commits</span><span>{{stop_count}} stops</span>
+      <span><b>{{changed_files}}</b> {{file_word}}</span><span class="a">+{{additions}}</span><span class="d">−{{deletions}}</span>
+      <span><b>{{commit_count}}</b> {{commit_word}}</span><span>{{stop_count}} stops</span>
       <a class="btn" href="{{pr_url}}">Open on GitHub</a>
     </div>
     <div class="legend" aria-label="Legend">
@@ -185,12 +187,29 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
     box.replaceChildren(p);
     box.nextElementSibling.hidden = false;
   }
+  // Colour only the line that carries a «new» / «changed» / «removed» tag, not the whole label.
   function tagMarkers(box) {
-    for (const el of box.querySelectorAll('p, span, text, tspan, div')) {
-      if (el.childElementCount && el.tagName !== 'text') continue;
-      const m = el.textContent.match(TAG);
-      if (m) (el.closest('text') || el).classList.add('tag-' + m[1]);
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), hits = [];
+    while (walker.nextNode()) {
+      const m = walker.currentNode.textContent.match(TAG);
+      if (m) hits.push([walker.currentNode, 'tag-' + m[1]]);
     }
+    for (const [node, cls] of hits) {
+      if (node.parentNode instanceof SVGElement) { node.parentNode.classList.add(cls); continue; }
+      const span = document.createElement('span');
+      span.className = cls;
+      node.replaceWith(span);
+      span.append(node);
+    }
+  }
+  // Fit a diagram to its panel; below 60% of its drawn size, scroll sideways instead and flag it.
+  function fit(box) {
+    const svg = box.querySelector('svg'), vb = svg?.viewBox.baseVal;
+    if (!vb?.width || !box.clientWidth) return;
+    const scale = box.clientWidth / vb.width;
+    box.classList.toggle('wide', scale < 0.6);
+    svg.style.minWidth = scale < 0.6 ? Math.round(vb.width * 0.6) + 'px' : '';
+    if (scale < 0.6) box.dataset.fit = scale.toFixed(2); else delete box.dataset.fit;
   }
   let generation = 0;
   async function renderAll() {
@@ -211,8 +230,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
         const {svg} = await mermaid.render(id, box.nextElementSibling.textContent);
         if (gen !== generation) return;
         box.innerHTML = svg;
-        const drawn = box.querySelector('svg'), vb = drawn?.viewBox.baseVal;
-        if (vb?.width) drawn.style.minWidth = Math.round(vb.width * 0.7) + 'px'; // scroll rather than shrink text below ~10px
+        fit(box);
         delete box.dataset.renderError;
         box.nextElementSibling.hidden = true;
         tagMarkers(box);
@@ -228,6 +246,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
   const themeWatch = new MutationObserver(renderAll);
   themeWatch.observe(root, {attributes:true, attributeFilter:['data-theme']});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+  const sizeWatch = new ResizeObserver(() => document.querySelectorAll('.mmd').forEach(fit));
+  sizeWatch.observe(document.querySelector('.stops'));
 
   // route: mark the stop in view
   const links = new Map([...document.querySelectorAll('.route a')].map(a => [a.hash.slice(1), a]));

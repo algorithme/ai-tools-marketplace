@@ -36,9 +36,25 @@ and 6 to 8 members per class box at most. When a PR is bigger, zoom rather than 
 2. One `class` / `er` / `sequence` stop per cluster or per flow, each within budget.
 3. Members: keep the changed ones and those that explain a relation, and end the box with `…`.
 
-Direction: `LR` when the diagram has at most about five columns, otherwise `TB`. Wide left-to-right
-chains get small; the page scrolls them rather than shrinking text below about 10px, but a
-top-to-bottom layout usually reads better.
+Direction: start every diagram `TB` (top to bottom). Use `LR` only for a chain of four boxes or
+fewer, or a state machine of five states or fewer. The stop panel is about 900px wide on a laptop.
+A diagram that would shrink below 60% of its size scrolls sideways instead, and `check_render.py`
+warns about it. Fix it by switching to `TB`, shortening labels (alias long names in sequence
+diagrams), or splitting the diagram into two stops.
+
+Tags colour only their own line. Put `«new»` at the end of the line it marks, such as one member, one
+column, one message or one line of a multi-line label. Then the rest of the box stays neutral.
+
+## Schema changes that are not tables or columns
+
+ER diagrams show tables, columns, keys and relations. Triggers, functions, views, indexes on their own,
+grants and notification channels have no shape there:
+
+- If the PR also changes tables, add the object as a comment on the table it belongs to, for example
+  `uuid id PK "«new» trigger images_after_insert"`.
+- If it is the only schema change, show it where it acts. A trigger or `NOTIFY` becomes a participant
+  or message in the sequence stop of the flow it serves, and a view or function becomes a box in the
+  component stop. Put the migration file in that stop's `files`.
 
 ## Choosing between neighbouring kinds
 
@@ -68,6 +84,8 @@ top-to-bottom layout usually reads better.
 - In sequence diagrams, avoid `;` and `#` in message text (write `#35;` for `#`). Every `rect`, `alt`,
   `opt`, `loop` and `par` needs its own `end`.
 - In state diagrams, state ids have no spaces: write `state "Waiting for OCR" as waiting`. `[*]` is start and end.
+  A transition label starts after the first `:` and must not contain another one: write
+  `Session.prepare()`, not `Session::prepare()`.
 - Inside a diagram file, put `%%` comments on their own line.
 - If `check_render.py` reports a parse error, it names the stop and the line. Fix the source there.
   Don't wrap or simplify the whole diagram to make the error go away.

@@ -20,7 +20,7 @@ NOISE = re.compile(
     r"poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|composer\.lock|go\.sum|gradle\.lockfile|"
     r"packages\.lock\.json|Package\.resolved)$"
     r"|(^|/)(dist|build|vendor|node_modules|generated|__generated__|\.next|target)/"
-    r"|\.min\.(js|css)$|\.snap$|\.map$"
+    r"|\.min\.(js|css)$|\.snap$|\.map$|\.tsbuildinfo$|\.pyc$|(^|/)__snapshots__/"
     r"|\.(png|jpe?g|gif|webp|ico|svg|pdf|woff2?|ttf|otf|eot|zip|gz|jar|so|dylib|dll|exe|bin)$",
     re.I,
 )
@@ -31,13 +31,14 @@ SENSITIVE = re.compile(
 )
 # Triage hints only: first match wins, so tests are claimed before models.
 CATEGORIES = [
-    ("test", r"(^|/)(tests?|__tests__|specs?|testdata|fixtures)/|_test\.(go|py|rs|exs?)$|(^|/)test_[^/]+\.py$"
+    ("test", r"(^|/)(tests?|__tests__|specs?|testdata|fixtures)/|_tests?\.(go|py|rs|exs?)$|(^|/)test_[^/]+\.py$"
              r"|\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.(java|kt|cs|swift|scala)$|IT\.(java|kt)$|_spec\.rb$"),
+    ("style", r"\.(css|scss|sass|less|styl|pcss)$"),
     ("persistence", r"migrat|(^|/)db/|alembic|flyway|liquibase|changelog|\.sql$|(^|/)prisma/|schema\.prisma$"
                     r"|(^|/)schema\.rb$|repositor(y|ies)|(^|/)(dao|daos|store|stores|persistence)/|_repo\.|Repository\."),
     ("model", r"(^|/)(models?|entit(y|ies)|domain|schemas?|dtos?|types|valueobjects?)/|models?\.(py|rs|go|ts)$"
               r"|\.proto$|\.graphqls?$|\.avsc$|Entity\.|Model\."),
-    ("api", r"(^|/)(api|routes?|routers?|controllers?|handlers?|endpoints?|resources?|views?|grpc)/"
+    ("api", r"(^|/)(api|routes?|routers?|controllers?|handlers?|endpoints?|views?|grpc)/"
             r"|openapi|swagger|Controller\.|Handler\.|Resource\."),
     ("docs", r"\.(md|mdx|rst|adoc)$|(^|/)docs?/|(^|/)adr/"),
     ("config/ci", r"(^|/)\.github/|\.(ya?ml|toml|ini|cfg|json|properties|tf|hcl)$|Dockerfile|docker-compose"
@@ -65,6 +66,15 @@ def resolve(ref):
     """Return the `gh pr view` arguments for a URL, owner/repo#N or bare number."""
     m = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", ref.strip())
     return [m.group(2), "-R", m.group(1)] if m else [ref.strip()]
+
+
+def commit_message(c):
+    """GitHub cuts long subjects at 72 characters into "…" + body "…rest": join them back."""
+    head, body = c.get("messageHeadline", ""), c.get("messageBody", "")
+    if head.endswith("…") and body.startswith("…"):
+        rest, _, body = body[1:].partition("\n")
+        head = head[:-1] + rest
+    return head, body.strip()
 
 
 def category(path):
@@ -135,7 +145,7 @@ def main():
         "changed_files": pr["changedFiles"],
         "labels": [label["name"] for label in pr.get("labels") or []],
         "body": pr.get("body") or "",
-        "commits": [{"oid": c["oid"][:9], "headline": c.get("messageHeadline", ""), "body": c.get("messageBody", "")}
+        "commits": [dict(zip(("oid", "headline", "body"), (c["oid"][:9], *commit_message(c))))
                     for c in pr.get("commits") or []],
         "issues": issues,
         "comments": [{"author": (c.get("author") or {}).get("login"), "body": c.get("body", "")}
@@ -167,7 +177,7 @@ def summarize(d, out):
     print("Triage (path heuristics, verify by reading):")
     for cat, n in counts.most_common():
         print(f"  {cat:<12} {n:>4} files {lines[cat]:>7} lines")
-    order = ["persistence", "model", "api", "code", "config/ci", "docs", "test", "noise"]
+    order = ["persistence", "model", "api", "code", "style", "config/ci", "docs", "test", "noise"]
     shown = 0
     for cat in order:
         group = sorted((f for f in files if f["category"] == cat), key=lambda f: -(f["additions"] + f["deletions"]))

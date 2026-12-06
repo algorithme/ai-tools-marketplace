@@ -4,7 +4,7 @@
 %% Arrows carry a verb ("calls", "enqueues", "reads", "HTTP POST /x"). Dotted -.-> = async or optional.
 %% Change: :::added / :::modified / :::removed on nodes; unmarked = unchanged context.
 %% Tag edges that are new/changed/removed in their label: «new» «changed» «removed».
-flowchart LR
+flowchart TB
   user((User))
   subgraph api[api service]
     ctrl[[ImageController]]:::modified

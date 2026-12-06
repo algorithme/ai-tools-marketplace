@@ -40,7 +40,8 @@ messages and arrows carry `«new»`, `«changed»` or `«removed»`.
    `skills/visualize-pr/assets/diagrams/`.
 3. `scripts/render.py` fills the page template (`assets/page.html`, `assets/sections/`) from the
    tour spec, generates the package map and embeds diffs of up to 400 lines for the pop-ups.
-4. `scripts/check_render.py` renders the page in headless Chrome and reports any diagram that failed.
+4. `scripts/check_render.py` renders the page in headless Chrome and reports any diagram that failed
+   or is too wide to read at laptop width.
 5. Claude publishes the artifact and adds or refreshes a marked link block in the PR description.
    Running it again on the same PR republishes the same artifact, so the link stays valid.
 
@@ -49,7 +50,8 @@ messages and arrows carry `«new»`, `«changed»` or `«removed»`.
 - Claude Code with the claude.ai artifacts connector, for publishing. Without it, you get a local `index.html`.
 - `gh`, authenticated with access to the repository.
 - Python 3.9 or newer.
-- Optional: Chrome, Chromium or Edge for the render check (`CHROME=/path` to choose).
+- Optional: Chrome, Chromium or Edge for the render check (`CHROME=/path` to choose), and Pillow to
+  slice its screenshot into screens.
 - Viewers' browsers load Mermaid 12.3.0 from jsDelivr, pinned with a subresource-integrity hash.
 
 ## Privacy and sharing
