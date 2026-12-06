@@ -53,7 +53,8 @@ messages and arrows carry `«new»`, `«changed»` or `«removed»`.
 - Python 3.9 or newer.
 - Optional: Chrome, Chromium or Edge for the render check (`CHROME=/path` to choose), and Pillow to
   slice its screenshot into screens.
-- Viewers' browsers load Mermaid 12.3.0 from jsDelivr, pinned with a subresource-integrity hash.
+- Viewers' browsers load Mermaid 12.3.0 from jsDelivr and DOMPurify 3.4.18 from cdnjs, each pinned with a
+  subresource-integrity hash. Every rendered diagram passes through DOMPurify before it enters the page.
 
 ## Privacy and sharing
 

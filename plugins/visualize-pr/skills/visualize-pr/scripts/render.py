@@ -277,8 +277,8 @@ def main():
         pr_url=esc(pr["url"]), title=prose(pr["title"]), author=esc(pr.get("author") or "unknown"),
         base=esc(pr["base"]), head=esc(pr["head"]), state=esc(pr["state"].lower()), context=prose(context),
         changed_files=pr["changed_files"], file_word="file" if pr["changed_files"] == 1 else "files",
-        additions=pr["additions"], deletions=pr["deletions"], commit_count=len(pr.get("commits") or []),
-        commit_word="commit" if len(pr.get("commits") or []) == 1 else "commits", stop_count=len(stops), route="".join(route), stops="".join(stops),
+        additions=pr["additions"], deletions=pr["deletions"], commit_count=pr.get("commit_count", len(pr.get("commits") or [])),
+        commit_word="commit" if pr.get("commit_count", len(pr.get("commits") or [])) == 1 else "commits", stop_count=len(stops), route="".join(route), stops="".join(stops),
         data_json=data, head_sha=esc(pr["head_sha"][:9]), generated=date.today().isoformat(),
     )
     out = args.out or args.work / "index.html"

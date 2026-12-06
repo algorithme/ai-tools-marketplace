@@ -76,13 +76,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .st-D{border-color:var(--del);background:var(--del-bg);border-style:dashed}
 span.chip{cursor:default;border-style:dotted}
 /* diagrams: change colour classes set in the Mermaid source (classDef / :::added etc.) */
-.mmd .added :is(rect,polygon,path,circle,ellipse){fill:var(--add-bg)!important;stroke:var(--add)!important}
-.mmd .modified :is(rect,polygon,path,circle,ellipse){fill:var(--mod-bg)!important;stroke:var(--mod)!important}
-.mmd .removed :is(rect,polygon,path,circle,ellipse){fill:var(--del-bg)!important;stroke:var(--del)!important;stroke-dasharray:6 4!important}
-.mmd .context :is(rect,polygon,path,circle,ellipse){fill:var(--ctx-bg)!important;stroke:var(--ctx)!important}
-.mmd .tag-new{color:var(--add)!important;fill:var(--add)!important}
-.mmd .tag-changed{color:var(--mod)!important;fill:var(--mod)!important}
-.mmd .tag-removed{color:var(--del)!important;fill:var(--del)!important;text-decoration:line-through}
+:is(.mmd,.zoom-body) .added :is(rect,polygon,path,circle,ellipse){fill:var(--add-bg)!important;stroke:var(--add)!important}
+:is(.mmd,.zoom-body) .modified :is(rect,polygon,path,circle,ellipse){fill:var(--mod-bg)!important;stroke:var(--mod)!important}
+:is(.mmd,.zoom-body) .removed :is(rect,polygon,path,circle,ellipse){fill:var(--del-bg)!important;stroke:var(--del)!important;stroke-dasharray:6 4!important}
+:is(.mmd,.zoom-body) .context :is(rect,polygon,path,circle,ellipse){fill:var(--ctx-bg)!important;stroke:var(--ctx)!important}
+:is(.mmd,.zoom-body) .tag-new{color:var(--add)!important;fill:var(--add)!important}
+:is(.mmd,.zoom-body) .tag-changed{color:var(--mod)!important;fill:var(--mod)!important}
+:is(.mmd,.zoom-body) .tag-removed{color:var(--del)!important;fill:var(--del)!important;text-decoration:line-through}
 /* package map */
 .pkgmap{margin-top:18px;font-size:14px}
 .pkg{margin:8px 0 0 0;border:1px solid var(--line);border-radius:0 8px 8px 8px;padding:0 10px 8px;position:relative;margin-top:22px}
@@ -162,10 +162,16 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
 
 <script type="application/json" id="pr-data">{{data_json}}</script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.min.js" integrity="sha384-HHW54r639fK42Ip0coGF3mz8oSiGn0eEoWNTLs75X7H63pLSDBa0Tqs0RwGmLlXE" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.4.18/purify.min.js" integrity="sha384-lkArbWjiZKuE+bzKbj1vOEF7DKYBDNvgwZMCt5OH8bdRB92zpzyNska9Q/XKPHQD" crossorigin="anonymous"></script>
 <script>
 {
   const root = document.documentElement;
-  const files = JSON.parse(document.getElementById('pr-data').textContent);
+  const files = new Map(Object.entries(JSON.parse(document.getElementById('pr-data').textContent)));
+  const github = url => typeof url === 'string' && /^https:\/\/github\.com\//.test(url) ? url : '#';
+  // Mermaid's strict mode already sanitises labels; this second pass guards the page if a label slips through.
+  const clean = svg => DOMPurify.sanitize(svg, {USE_PROFILES: {svg: true, svgFilters: true, html: true},
+    ADD_TAGS: ['foreignObject'], HTML_INTEGRATION_POINTS: {foreignobject: true},
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed']});
   const FONT = 'Geist, system-ui, sans-serif';
   const palettes = {
     light: {background:'#ffffff', primaryColor:'#ffffff', primaryTextColor:'#111214', primaryBorderColor:'#5b6068',
@@ -218,7 +224,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
   async function renderAll() {
     const gen = ++generation;
     const boxes = document.querySelectorAll('.mmd');
-    if (!window.mermaid) {
+    if (!window.mermaid || !window.DOMPurify) {
       boxes.forEach(b => showSource(b, 'the diagram library did not load'));
       root.dataset.rendered = 'no-library';
       return;
@@ -232,7 +238,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
       try {
         const {svg} = await mermaid.render(id, box.nextElementSibling.textContent);
         if (gen !== generation) return;
-        box.innerHTML = svg;
+        box.innerHTML = clean(svg);
+        if (!box.textContent.trim()) throw new Error('the diagram drew no labels');
         fit(box);
         delete box.dataset.renderError;
         box.nextElementSibling.hidden = true;
@@ -283,15 +290,15 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
     target.replaceChildren(frag);
   }
   function openFile(path) {
-    const f = files[path];
+    const f = files.get(path);
     if (!f) return;
     const names = {A:'added', M:'modified', D:'removed', R:'renamed', C:'copied'};
     document.getElementById('file-meta').textContent = `${names[f.s] || 'changed'} · +${f.a} −${f.d}` + (f.prev ? ` · was ${f.prev}` : '');
     document.getElementById('file-title').textContent = path;
-    document.getElementById('file-pr').href = f.pr;
+    document.getElementById('file-pr').href = github(f.pr);
     const blob = document.getElementById('file-blob');
     blob.hidden = !f.blob;
-    if (f.blob) blob.href = f.blob;
+    if (f.blob) blob.href = github(f.blob);
     const sum = document.getElementById('file-sum'), lines = [].concat(f.n || []);
     sum.hidden = !lines.length;
     const body = lines.length > 1 ? document.createElement('ul') : document.createElement('div');

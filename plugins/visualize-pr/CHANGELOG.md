@@ -19,6 +19,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
   byte for byte, and skips the edit when nothing changed.
 - Size warnings count classes, tables or sequence participants (6 at most) instead of raw lines;
   state machines default to top-to-bottom; frontend components get their own triage group.
+- Review fixes: renamed secret files are withheld by their old name too; linked issues in other
+  repositories are fetched from the right one; stale diffs are cleared on re-fetch; commits come
+  from the REST API (more than 100, full subjects); "Full size" keeps change colours; rendered
+  diagrams pass through DOMPurify and pop-up links accept only GitHub URLs; a diagram with no
+  labels counts as a render error.
 - File pop-ups open with a short "What changed" note for the file, above its diff.
 - Change tags colour only their own line; package folders stay open for PRs of up to 80 files.
 - File triage: style files get their own group, `*_tests.rs` count as tests, `resources/` is no

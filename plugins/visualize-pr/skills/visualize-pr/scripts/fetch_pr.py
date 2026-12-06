@@ -10,6 +10,7 @@ Requires an authenticated `gh` CLI.
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -70,15 +71,6 @@ def resolve(ref):
     return [m.group(2), "-R", m.group(1)] if m else [ref.strip()]
 
 
-def commit_message(c):
-    """GitHub cuts long subjects at 72 characters into "…" + body "…rest": join them back."""
-    head, body = c.get("messageHeadline", ""), c.get("messageBody", "")
-    if head.endswith("…") and body.startswith("…"):
-        rest, _, body = body[1:].partition("\n")
-        head = head[:-1] + rest
-    return head, body.strip()
-
-
 def category(path):
     for name, rx in CATEGORIES:
         if rx.search(path):
@@ -93,26 +85,34 @@ def main():
     args = ap.parse_args()
 
     fields = ("number,title,body,url,state,isDraft,author,baseRefName,headRefName,headRefOid,additions,deletions,"
-              "changedFiles,createdAt,labels,commits,closingIssuesReferences,comments,reviews")
+              "changedFiles,createdAt,labels,closingIssuesReferences,comments,reviews")
     pr = json.loads(gh("pr", "view", *resolve(args.ref), "--json", fields))
     m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)", pr["url"])
     repo, number = m.group(1), int(m.group(2))
     api = f"repos/{repo}/pulls/{number}"
 
     files = gh_lines("api", f"{api}/files", "--paginate", "--jq", ".[]")
+    # REST, not `gh pr view`: that stops at 100 commits and cuts subjects at 72 characters.
+    commits = gh_lines("api", f"{api}/commits", "--paginate", "--jq", ".[]")
+    commit_count = json.loads(gh("api", api)).get("commits", len(commits))
     review_comments = gh_lines("api", f"{api}/comments", "--paginate", "--jq", ".[]")
     issues = []
     for ref in (pr.get("closingIssuesReferences") or [])[:5]:
-        issue_repo = (ref.get("repository") or {}).get("nameWithOwner") or repo
-        data = json.loads(gh("issue", "view", str(ref["number"]), "-R", issue_repo, "--json", "number,title,body,url"))
-        issues.append(data)
+        owner = ((ref.get("repository") or {}).get("owner") or {}).get("login")
+        name = (ref.get("repository") or {}).get("name")
+        target = ref.get("url") or (f"https://github.com/{owner}/{name}/issues/{ref['number']}" if owner and name
+                                    else f"https://github.com/{repo}/issues/{ref['number']}")
+        issues.append(json.loads(gh("issue", "view", target, "--json", "number,title,body,url")))
 
     out = Path(args.out)
+    shutil.rmtree(out / "patches", ignore_errors=True)  # no stale diffs from an earlier fetch
     (out / "patches").mkdir(parents=True, exist_ok=True)
     rows = []
     for f in files:
-        path = f["filename"]
-        noise, sensitive = bool(NOISE.search(path)), bool(SENSITIVE.search(path))
+        path, previous = f["filename"], f.get("previous_filename") or ""
+        # a rename keeps the old content in its patch, so the old name counts too
+        noise = bool(NOISE.search(path) or (previous and NOISE.search(previous)))
+        sensitive = bool(SENSITIVE.search(path) or (previous and SENSITIVE.search(previous)))
         patch = None if (noise or sensitive) else f.get("patch")
         if patch:
             target = out / "patches" / f"{path}.diff"
@@ -147,8 +147,9 @@ def main():
         "changed_files": pr["changedFiles"],
         "labels": [label["name"] for label in pr.get("labels") or []],
         "body": pr.get("body") or "",
-        "commits": [dict(zip(("oid", "headline", "body"), (c["oid"][:9], *commit_message(c))))
-                    for c in pr.get("commits") or []],
+        "commit_count": commit_count,
+        "commits": [{"oid": c["sha"][:9], "headline": c["commit"]["message"].partition("\n")[0],
+                     "body": c["commit"]["message"].partition("\n")[2].strip()} for c in commits],
         "issues": issues,
         "comments": [{"author": (c.get("author") or {}).get("login"), "body": c.get("body", "")}
                      for c in pr.get("comments") or []],
@@ -167,7 +168,7 @@ def summarize(d, out):
     files = d["files"]
     print(f"{d['repo']}#{d['number']}  {d['title']}")
     print(f"{d['state']} · {d['author']} · {d['base']} <- {d['head']} @ {d['head_sha'][:9]}")
-    print(f"{d['changed_files']} files · +{d['additions']} -{d['deletions']} · {len(d['commits'])} commits · "
+    print(f"{d['changed_files']} files · +{d['additions']} -{d['deletions']} · {d['commit_count']} commit{'s' if d['commit_count'] != 1 else ''} · "
           f"{len(d['issues'])} linked issues · {len(d['comments']) + len(d['reviews']) + len(d['review_comments'])} comments")
     if len(files) < d["changed_files"]:
         print(f"! GitHub returned {len(files)} of {d['changed_files']} files (API limit is 3000).")
