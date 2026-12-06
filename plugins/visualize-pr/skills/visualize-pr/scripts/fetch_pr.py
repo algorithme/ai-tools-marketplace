@@ -38,7 +38,9 @@ CATEGORIES = [
                     r"|(^|/)schema\.rb$|repositor(y|ies)|(^|/)(dao|daos|store|stores|persistence)/|_repo\.|Repository\."),
     ("model", r"(^|/)(models?|entit(y|ies)|domain|schemas?|dtos?|types|valueobjects?)/|models?\.(py|rs|go|ts)$"
               r"|\.proto$|\.graphqls?$|\.avsc$|Entity\.|Model\."),
+    ("ui", r"\.(tsx|jsx|vue|svelte)$"),
     ("api", r"(^|/)(api|routes?|routers?|controllers?|handlers?|endpoints?|views?|grpc)/"
+            r"|(^|/)(routes?|router|urls|controllers?|handlers?|endpoints?)\.(rs|py|go|rb|java|kt|ts|js|php|cs)$"
             r"|openapi|swagger|Controller\.|Handler\.|Resource\."),
     ("docs", r"\.(md|mdx|rst|adoc)$|(^|/)docs?/|(^|/)adr/"),
     ("config/ci", r"(^|/)\.github/|\.(ya?ml|toml|ini|cfg|json|properties|tf|hcl)$|Dockerfile|docker-compose"
@@ -177,7 +179,7 @@ def summarize(d, out):
     print("Triage (path heuristics, verify by reading):")
     for cat, n in counts.most_common():
         print(f"  {cat:<12} {n:>4} files {lines[cat]:>7} lines")
-    order = ["persistence", "model", "api", "code", "style", "config/ci", "docs", "test", "noise"]
+    order = ["persistence", "model", "api", "code", "ui", "style", "config/ci", "docs", "test", "noise"]
     shown = 0
     for cat in order:
         group = sorted((f for f in files if f["category"] == cat), key=lambda f: -(f["additions"] + f["deletions"]))

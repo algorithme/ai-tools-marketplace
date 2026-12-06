@@ -3,7 +3,7 @@
 %% Change on states: class name added / modified / removed at the end; tag transitions «new» «changed» «removed».
 %% State ids have no spaces: state "Waiting for OCR" as waiting
 stateDiagram-v2
-  direction LR
+  direction TB
   [*] --> pending
   pending --> processing : worker picks up
   processing --> ready : OCR stored «new»

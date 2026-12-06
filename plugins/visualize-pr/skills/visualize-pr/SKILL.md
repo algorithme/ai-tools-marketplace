@@ -71,8 +71,9 @@ diagram. Order the stops as a path from the outside in, so each stop sets up the
 | `activity` | adds or changes an algorithm, decision or pipeline inside one component | `activity.mmd` |
 
 Typical path: component → package → class → er → sequence → state. Skip a kind the PR does not touch;
-repeat a kind when the PR has two separate stories (two flows, two bounded contexts). Small PRs need
-2 or 3 stops; most need 3 to 7. Removals belong in the stop where the removed thing lived, drawn red and
+repeat a kind when the PR has two separate stories (two flows, two bounded contexts). Not counting the package
+map, small PRs need 2 or 3 stops, medium ones 3 to 6 and large ones 5 to 9 (sizes in
+`references/reading-prs.md`). Removals belong in the stop where the removed thing lived, drawn red and
 dashed, so the reader sees what replaced it. If the domain model and the tables are the same thing (ORM
 entities mapped one-to-one), one class diagram with `<<entity>>` and the table names can cover both;
 use an ER stop when the schema itself changes or differs from the classes.
@@ -90,7 +91,7 @@ The essentials:
 - Tag changed members, columns, messages and arrows at the end of their line: `«new»`, `«changed»`,
   `«removed»`. Only that line is coloured, so a box with one new line stays readable.
 - Label every arrow with a verb or the key it uses. Draw names exactly as the code spells them.
-- At most about 15 boxes or 8 participants per diagram. Split anything bigger into several stops.
+- At most about 15 boxes or 6 sequence participants per diagram. Split anything bigger into several stops.
 - Lay diagrams out top to bottom (`TB`) unless they are short chains. Wide diagrams shrink their text
   or scroll sideways, and the check in step 6 flags them.
 - Draw only what the code shows. If something is unclear, leave it out rather than guess.
@@ -163,12 +164,12 @@ available (exit 2), say so in the report.
 
 Once per session before the first publish, call the artifacts `guide` tool with intent `other` (no
 artifact type applies: this is a plain page), then with topic `pages`. The page is already designed,
-so publish it as it is. In the PR description, look for an existing block between
-`<!-- visualize-pr:start -->` and `<!-- visualize-pr:end -->` that holds a claude.ai artifact link.
+so publish it as it is. Look for an artifact this skill already linked from the PR:
+`python3 $SKILL/scripts/pr_link.py find <repo> <N>` prints its URL, or nothing.
 
-- **No block:** `publish_files` with `files: [{"as": "index.html", "path": "<work>/index.html"}]`, title
+- **No link:** `publish_files` with `files: [{"as": "index.html", "path": "<work>/index.html"}]`, title
   `PR #<N> · <PR title>` (shortened to about 60 characters), icon `diagram`.
-- **Block found:** republish the same artifact, so the link stays valid. Run `get_artifact` on the
+- **Link found:** republish the same artifact, so the link stays valid. Run `get_artifact` on the
   link's slug to get `version` and `read`, then `list_files`, then `publish_files` with `slug`,
   `base_version`, and `shared_live` when `read` is users, org or public.
 
@@ -176,18 +177,16 @@ If the artifact tools are not available, skip this step and the next one, and gi
 
 ## 8. Link it from the PR description
 
-Put this block at the top of the description, or replace the existing block. Leave the rest of the
-description exactly as it was.
+If the PR author is not the current `gh` user (`gh api user --jq .login`), ask before editing someone
+else's description, and offer a PR comment holding the link as the alternative. Otherwise run:
 
-```markdown
-<!-- visualize-pr:start -->
-**Visual walkthrough:** [PR #<N> as diagrams and a guided tour](<artifact url>) (generated with visualize-pr from <short head sha>)
-<!-- visualize-pr:end -->
+```bash
+python3 $SKILL/scripts/pr_link.py set <repo> <N> <artifact url> <head sha>
 ```
 
-Write the new body to `<work>/pr-body.md` and run `gh pr edit <N> -R <repo> --body-file <work>/pr-body.md`.
-If the PR author is not the current `gh` user (`gh api user --jq .login`), ask before editing someone
-else's description. Offer a PR comment with the same block as the alternative.
+It puts a marked "Visual walkthrough" block at the top of the description, or replaces the existing
+one, and leaves the rest of the description exactly as it was. It prints `unchanged` when a re-run
+at the same commit has nothing to update.
 
 ## 9. Report
 

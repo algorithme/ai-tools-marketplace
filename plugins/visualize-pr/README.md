@@ -42,7 +42,8 @@ messages and arrows carry `«new»`, `«changed»` or `«removed»`.
    tour spec, generates the package map and embeds diffs of up to 400 lines for the pop-ups.
 4. `scripts/check_render.py` renders the page in headless Chrome and reports any diagram that failed
    or is too wide to read at laptop width.
-5. Claude publishes the artifact and adds or refreshes a marked link block in the PR description.
+5. Claude publishes the artifact, and `scripts/pr_link.py` adds or refreshes a marked link block in
+   the PR description.
    Running it again on the same PR republishes the same artifact, so the link stays valid.
 
 ## Requirements

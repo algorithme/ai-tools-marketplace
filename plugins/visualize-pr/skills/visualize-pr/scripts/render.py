@@ -64,6 +64,24 @@ def short(path):
     return "/".join(parts[-2:]) if len(parts) > 1 else path
 
 
+def oversize(kind, source):
+    """Return a warning when a diagram exceeds the size budget, else None. Comment lines don't count."""
+    src = "\n".join(l for l in source.splitlines() if not l.strip().startswith("%%"))
+    if kind == "class":
+        boxes = set(re.findall(r"^\s*class\s+([A-Za-z_]\w*)", src, re.M))
+        return f"{len(boxes)} classes; keep it to about 15" if len(boxes) > 15 else None
+    if kind == "er":
+        boxes = set(re.findall(r"^\s*([A-Za-z_][\w-]*)\s*\{", src, re.M))
+        for a, b in re.findall(r"^\s*([\w-]+)\s+\S*--\S*\s+([\w-]+)\s*:", src, re.M):
+            boxes |= {a, b}
+        return f"{len(boxes)} tables; keep it to about 15" if len(boxes) > 15 else None
+    if kind == "sequence":
+        lanes = re.findall(r"^\s*(?:participant|actor)\s+", src, re.M)
+        return f"{len(lanes)} participants; keep it to 6 or fewer" if len(lanes) > 6 else None
+    lines = [l for l in src.splitlines() if l.strip()]
+    return f"{len(lines)} lines; past about 15 boxes, split it" if len(lines) > 60 else None
+
+
 def first_keyword(source):
     for line in source.splitlines():
         line = line.strip()
@@ -230,8 +248,8 @@ def main():
                 errors.append(f"{where}: give `diagram_file` (a .mmd file in the work dir) or `diagram` (Mermaid source).")
             elif first_keyword(source) not in keywords and not any(first_keyword(source).startswith(k) for k in keywords):
                 errors.append(f"{where}: a {kind} stop must start with {' or '.join(keywords)}, not {first_keyword(source)!r}.")
-            elif source.count("\n") > 90:
-                warnings.append(f"{where}: diagram has {source.count(chr(10)) + 1} lines; split it into stops of 15 boxes or fewer.")
+            elif oversize(kind, source):
+                warnings.append(f"{where}: diagram has {oversize(kind, source)} (or split it into two stops).")
             body = fill(template("sections/figure.html"), n=n, title=esc(step.get("title", "")), kind_label=label, source=esc(source))
         why = ""
         if (step.get("why") or "").strip():

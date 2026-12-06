@@ -29,15 +29,16 @@ or tag it `«changed»` with "moved from x" if the move matters.
 
 ## Size budget
 
-A diagram must be readable on a laptop at a glance: about 15 boxes, 8 sequence participants, 12 states,
+A diagram must be readable on a laptop at a glance: about 15 boxes, 6 sequence participants, 12 states,
 and 6 to 8 members per class box at most. When a PR is bigger, zoom rather than cram:
 
 1. The `component` stop shows clusters (modules, services, bounded contexts), not classes.
 2. One `class` / `er` / `sequence` stop per cluster or per flow, each within budget.
 3. Members: keep the changed ones and those that explain a relation, and end the box with `…`.
 
-Direction: start every diagram `TB` (top to bottom). Use `LR` only for a chain of four boxes or
-fewer, or a state machine of five states or fewer. The stop panel is about 900px wide on a laptop.
+Direction: start every diagram `TB` (top to bottom), state machines included: their transition
+labels make left-to-right layouts wide. Use `LR` only for a chain of four boxes or fewer. The stop
+panel is about 900px wide on a laptop.
 A diagram that would shrink below 60% of its size scrolls sideways instead, and `check_render.py`
 warns about it. Fix it by switching to `TB`, shortening labels (alias long names in sequence
 diagrams), or splitting the diagram into two stops.
