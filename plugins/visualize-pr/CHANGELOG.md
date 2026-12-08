@@ -26,6 +26,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
   labels counts as a render error.
 - Fetch: a linked issue that cannot be read is skipped with a warning instead of aborting; a file
   moved out of a generated folder keeps its diff (only secrets are judged by their old name).
+- A rerun reuses the linked artifact only when its title names this PR, and asks before republishing
+  a public one; the render check screenshots the page's measured height instead of a fixed 20,000px.
 - File pop-ups open with a short "What changed" note for the file, above its diff.
 - Change tags colour only their own line; package folders stay open for PRs of up to 80 files.
 - File triage: style files get their own group, `*_tests.rs` count as tests, `resources/` is no
