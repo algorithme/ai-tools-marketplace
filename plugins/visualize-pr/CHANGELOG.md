@@ -24,6 +24,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
   from the REST API (more than 100, full subjects); "Full size" keeps change colours; rendered
   diagrams pass through DOMPurify and pop-up links accept only GitHub URLs; a diagram with no
   labels counts as a render error.
+- Fetch: a linked issue that cannot be read is skipped with a warning instead of aborting; a file
+  moved out of a generated folder keeps its diff (only secrets are judged by their old name).
 - File pop-ups open with a short "What changed" note for the file, above its diff.
 - Change tags colour only their own line; package folders stay open for PRs of up to 80 files.
 - File triage: style files get their own group, `*_tests.rs` count as tests, `resources/` is no

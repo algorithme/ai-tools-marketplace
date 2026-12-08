@@ -51,13 +51,18 @@ CATEGORIES = [(name, re.compile(rx, re.I)) for name, rx in CATEGORIES]
 STATUS = {"added": "A", "removed": "D", "modified": "M", "renamed": "R", "copied": "C", "changed": "M", "unchanged": "M"}
 
 
-def gh(*args):
+def gh(*args, fatal=True):
+    """Run gh and return stdout; on failure exit, or warn and return None when not fatal."""
     try:
         return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
     except FileNotFoundError:
         sys.exit("visualize-pr: the GitHub CLI `gh` is not installed.")
     except subprocess.CalledProcessError as err:
-        sys.exit(f"visualize-pr: gh {' '.join(args[:3])} failed:\n{err.stderr.strip()}")
+        message = f"gh {' '.join(args[:3])} failed:\n{err.stderr.strip()}"
+        if fatal:
+            sys.exit(f"visualize-pr: {message}")
+        print(f"visualize-pr: warning: {message}", file=sys.stderr)
+        return None
 
 
 def gh_lines(*args):
@@ -102,7 +107,9 @@ def main():
         name = (ref.get("repository") or {}).get("name")
         target = ref.get("url") or (f"https://github.com/{owner}/{name}/issues/{ref['number']}" if owner and name
                                     else f"https://github.com/{repo}/issues/{ref['number']}")
-        issues.append(json.loads(gh("issue", "view", target, "--json", "number,title,body,url")))
+        issue = gh("issue", "view", target, "--json", "number,title,body,url", fatal=False)  # may be private
+        if issue is not None:
+            issues.append(json.loads(issue))
 
     out = Path(args.out)
     shutil.rmtree(out / "patches", ignore_errors=True)  # no stale diffs from an earlier fetch
@@ -110,8 +117,9 @@ def main():
     rows = []
     for f in files:
         path, previous = f["filename"], f.get("previous_filename") or ""
-        # a rename keeps the old content in its patch, so the old name counts too
-        noise = bool(NOISE.search(path) or (previous and NOISE.search(previous)))
+        # a rename keeps the old content in its patch, so a secret's old name counts too;
+        # noise goes by the new name, so a file moved out of vendor/ or dist/ keeps its diff
+        noise = bool(NOISE.search(path))
         sensitive = bool(SENSITIVE.search(path) or (previous and SENSITIVE.search(previous)))
         patch = None if (noise or sensitive) else f.get("patch")
         if patch:
