@@ -28,8 +28,8 @@ CANDIDATES = [
 SCREEN = 1600  # slice height in px
 
 
-def screenshot(base, url, target):
-    subprocess.run(base + ["--window-size=1280,20000", f"--screenshot={target.resolve()}", url],
+def screenshot(base, url, target, height):
+    subprocess.run(base + [f"--window-size=1280,{height}", f"--screenshot={target.resolve()}", url],
                    capture_output=True, timeout=180)
     try:
         from PIL import Image, ImageChops
@@ -62,7 +62,10 @@ def main():
     dom = subprocess.run(base + ["--window-size=1280,1000", "--dump-dom", url],
                          capture_output=True, text=True, timeout=180).stdout
     if args.screenshot:
-        print("screenshots: " + ", ".join(str(s) for s in screenshot(base, url, args.screenshot)))
+        # the page records its own height once drawn; the fixed fallback can cut a long tour short
+        measured = re.search(r'<html[^>]*data-height="(\d+)"', dom)
+        height = int(measured.group(1)) + 200 if measured else 20000
+        print("screenshots: " + ", ".join(str(s) for s in screenshot(base, url, args.screenshot, height)))
     state = re.search(r'<html[^>]*data-rendered="([^"]+)"', dom)
     if not state:
         print("error: diagrams did not finish rendering (no network for the Mermaid CDN, or a script error)")

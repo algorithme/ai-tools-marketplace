@@ -170,8 +170,11 @@ so publish it as it is. Look for an artifact this skill already linked from the 
 - **No link:** `publish_files` with `files: [{"as": "index.html", "path": "<work>/index.html"}]`, title
   `PR #<N> · <PR title>` (shortened to about 60 characters), icon `diagram`.
 - **Link found:** republish the same artifact, so the link stays valid. Run `get_artifact` on the
-  link's slug to get `version` and `read`, then `list_files`, then `publish_files` with `slug`,
-  `base_version`, and `shared_live` when `read` is users, org or public.
+  link's slug to get `title`, `version` and `read`. The description is editable by others and can be
+  copied from another PR, so reuse the artifact only if its title starts with `PR #<N> ·`; otherwise
+  treat it as no link. If `read` is public, ask the user before republishing: the page embeds diffs.
+  Then `list_files`, then `publish_files` with `slug`, `base_version`, and `shared_live` when `read`
+  is users, org or public.
 
 If the artifact tools are not available, skip this step and the next one, and give the user the path to `index.html`.
 

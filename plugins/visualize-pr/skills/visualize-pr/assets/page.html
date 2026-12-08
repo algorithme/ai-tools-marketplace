@@ -251,6 +251,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
       }
     }
     root.dataset.rendered = errors ? 'errors:' + errors : 'ok';
+    root.dataset.height = root.scrollHeight;  // check_render.py sizes its screenshot to this
   }
   (document.fonts?.ready || Promise.resolve()).then(renderAll);
   const themeWatch = new MutationObserver(renderAll);
