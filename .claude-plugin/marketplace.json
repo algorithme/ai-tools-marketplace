@@ -54,6 +54,17 @@
       "author": { "name": "Dietrich Gebert (DietrichGebert)", "url": "https://github.com/DietrichGebert" },
       "license": "MIT",
       "keywords": ["ponytail", "simplicity", "code-review", "technical-debt"]
+    },
+    {
+      "name": "visualize-pr",
+      "source": "./plugins/visualize-pr",
+      "description": "Guided visual tour of a GitHub pull request: UML diagrams colour-coded by change and a package map with diff pop-ups, published as a Claude artifact and linked from the PR description.",
+      "author": {
+        "name": "Olivier Morel",
+        "email": "olivier@devbox.ch"
+      },
+      "license": "MIT",
+      "keywords": ["pull-request", "uml", "diagrams", "visualization"]
     }
   ]
 }

@@ -1,0 +1,26 @@
+%% SEQUENCE DIAGRAM: one flow the PR adds or changes, from its trigger to its last side effect.
+%% 3 to 6 participants named after real components (alias long names: wide lanes scroll). actor = a person.
+%% Wrap new messages in rect rgba(46,160,67,0.14), changed in rect rgba(9,105,218,0.12),
+%% removed in rect rgba(207,34,46,0.12); also tag the message text «new» «changed» «removed».
+%% ->> call   -->> reply   -x removed/failed call   -) async fire-and-forget.
+%% alt / opt / loop / par blocks show branches; Note over A,B: for a transaction or lock boundary.
+%% Avoid ; and # in message text (write "#35;" for #).
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant API as ImageController
+  participant Q as analyze_image queue
+  participant W as AnalyzeImageJob
+  participant O as OCR sidecar
+  participant DB as Postgres
+  U->>API: POST /images
+  API-)Q: enqueue job
+  Q-)W: deliver
+  W->>O: POST /ocr
+  O-->>W: lines + confidence
+  rect rgba(46,160,67,0.14)
+    Note over W,DB: one transaction «new»
+    W->>DB: upsert image_ocr «new»
+    W->>DB: set status = ready «new»
+  end
+  W-xDB: update legacy_text «removed»

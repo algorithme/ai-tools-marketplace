@@ -1,0 +1,27 @@
+%% COMPONENT DIAGRAM: the big picture. Which deployable units, modules or layers the PR touches,
+%% and the unchanged neighbours they talk to. One box per component, never per file.
+%% Shapes: [[component]]  [(datastore)]  {{external system}}  >queue/topic]  ((actor))
+%% Arrows carry a verb ("calls", "enqueues", "reads", "HTTP POST /x"). Dotted -.-> = async or optional.
+%% Change: :::added / :::modified / :::removed on nodes; unmarked = unchanged context.
+%% Tag edges that are new/changed/removed in their label: «new» «changed» «removed».
+flowchart TB
+  user((User))
+  subgraph api[api service]
+    ctrl[[ImageController]]:::modified
+    ingest[[IngestService]]
+  end
+  subgraph worker[worker]
+    job[[AnalyzeImageJob]]:::added
+  end
+  queue>analyze_image queue]
+  db[(Postgres)]
+  ocr{{OCR sidecar}}
+  cache[[LegacyThumbCache]]:::removed
+
+  user -->|POST /images| ctrl
+  ctrl -->|calls| ingest
+  ingest -.->|enqueues «new»| queue
+  queue -.->|delivers| job
+  job -->|HTTP POST /ocr| ocr
+  job -->|upserts results «new»| db
+  ingest -->|reads «removed»| cache

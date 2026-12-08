@@ -1,0 +1,14 @@
+{
+  "name": "visualize-pr",
+  "version": "0.1.0",
+  "description": "Turn a GitHub pull request into a guided visual tour: UML component, use case, class, ER, sequence, state and activity diagrams colour-coded by change, a package map with diff pop-ups, published as a Claude artifact and linked from the PR description. A visualisation, not a review.",
+  "author": {
+    "name": "Olivier Morel",
+    "email": "olivier@devbox.ch"
+  },
+  "homepage": "https://github.com/algorithme/ai-tools-marketplace/tree/main/plugins/visualize-pr",
+  "repository": "https://github.com/algorithme/ai-tools-marketplace",
+  "license": "MIT",
+  "keywords": ["pull-request", "uml", "diagrams", "code-review", "visualization", "mermaid"],
+  "skills": "./skills/"
+}
