@@ -75,8 +75,9 @@ const VisualKit = (() => {
     const fields = rows(n.fields), methods = rows(n.methods), tag = n.change || '';
     const head = st ? 50 : 32;
     const memberW = Math.max(0, ...fields.concat(methods).map(r => measure(r.t, FONTS.mono)));
-    const w = Math.max(160, measure(n.label, FONTS.name) + 2 * PAD, memberW + GUTTER + PAD + (n.lives ? 14 : 0),
-      measure(st, FONTS.text) + (tag ? measure(tag, FONTS.label) + 16 : 0) + 2 * PAD);
+    const tagW = tag ? measure(tag, FONTS.label) + 16 : 0;  // the tag shares the top row: with st, or else the name
+    const w = Math.max(160, measure(n.label, FONTS.name) + (st ? 0 : tagW) + 2 * PAD,
+      memberW + GUTTER + PAD + (n.lives ? 14 : 0), measure(st, FONTS.text) + tagW + 2 * PAD);
     const comp = list => list.length ? 12 + MEMBER * list.length : 0;
     return {w, h: head + comp(fields) + comp(methods), head, st, fields, methods, tag};
   }
@@ -263,10 +264,12 @@ const VisualKit = (() => {
         entry.e[entry.end + 'Count'] = list.length;
       });
     }
+    // A lone end lines up with its busy end when the offset fits on its side; otherwise the edge bends.
+    const fits = (n, side, offset) => Math.abs(offset) < (horizontal(side) ? n.m.h : n.m.w) / 2;
     for (const e of edges) {
       if (!e.straight) continue;
-      if (e.fromCount === 1 && e.toCount > 1) e.fromOffset = e.toOffset;
-      if (e.toCount === 1 && e.fromCount > 1) e.toOffset = e.fromOffset;
+      if (e.fromCount === 1 && e.toCount > 1 && fits(e.a, e.exit, e.toOffset)) e.fromOffset = e.toOffset;
+      if (e.toCount === 1 && e.fromCount > 1 && fits(e.b, e.enter, e.fromOffset)) e.toOffset = e.fromOffset;
     }
   }
 

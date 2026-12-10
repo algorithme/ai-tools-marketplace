@@ -265,6 +265,17 @@ test('edges into one side of a small shape spread along its outline', () => {
     [{ from: 'who', to: 'approve', style: 'call' }, { from: 'who', to: 'comment', style: 'call' }]));
 });
 
+test('a straight edge into a busy side stays straight, unless that would start it off a small shape', () => {
+  const big = { id: 'c', at: [1, 1], shape: 'class', label: 'Big', fields: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  const busy = from => graph([from, box('x', 0, 0), box('y', 0, 2), big],
+    [{ from: 's', to: 'c', style: 'call' }, { from: 'x', to: 'c', style: 'call', enter: 'left' },
+      { from: 'y', to: 'c', style: 'call', enter: 'left' }]);
+  assert.equal(edge(busy(box('s', 1, 0)), 's', 'c').points.length, 2, 'a box lines up with its offset port');
+  const g = busy({ id: 's', at: [1, 0], shape: 'start' });
+  const { x, y, w, h } = node(g, 's').box, [px, py] = edge(g, 's', 'c').points[0];
+  assert.ok(Math.hypot(px - (x + w / 2), py - (y + h / 2)) <= 10 + 1e-9, `starts at ${px},${py}, off the dot`);
+});
+
 test('a loop and its label get room beside the box, on either side', () => {
   const state = (id, c) => ({ id, at: [0, c], shape: 'state', label: id });
   for (const exit of ['right', 'left']) {
@@ -397,4 +408,11 @@ test('only a changed member row is tinted, and the mark is not printed', () => {
   assert.ok(!texts.some(t => t.includes('«')));
   const memberY = t => items.find(i => i.text === t).a.y;
   assert.ok(rows[0].a.y < memberY('status: Status') && memberY('status: Status') < rows[0].a.y + rows[0].a.height);
+});
+
+test('a long class name and its change tag share the header without touching', () => {
+  const g = graph([{ id: 'c', at: [0, 0], shape: 'class', label: 'ConversationHistory', change: 'changed', fields: ['id: Uuid'] }]);
+  const items = node(g, 'c').items, at = t => items.find(i => i.tag === 'text' && i.text === t);
+  const name = at('ConversationHistory'), tag = at('changed');
+  assert.ok(name.a.x + measure(name.text, name.font) + 8 <= tag.a.x - measure(tag.text, tag.font));
 });

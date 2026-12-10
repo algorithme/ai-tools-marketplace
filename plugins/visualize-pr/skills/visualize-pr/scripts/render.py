@@ -94,6 +94,15 @@ def one_of(value, options, optional=False):
     return (optional and value is None) or (isinstance(value, str) and value in options)
 
 
+def as_list(obj, key, where, err):
+    """The optional list obj[key], or [] after reporting it when it is set to anything but a list."""
+    value = obj.get(key)
+    if value is None or isinstance(value, list):
+        return value or []
+    err(f"{where + ': ' if where else ''}`{key}` must be a list.")
+    return []
+
+
 def is_github(url):
     return isinstance(url, str) and url.startswith("https://github.com/")
 
@@ -154,7 +163,7 @@ def validate_graph(g, where, err, warn):
     if len(nodes) > 15:
         warn(f"{where}: {len(nodes)} boxes; keep a diagram to about 15, or split it.")
     zoned, clashes = {}, set()  # cell -> zone label: zones may not share a cell
-    for z in g.get("zones") or []:
+    for z in as_list(g, "zones", where, err):
         ok = isinstance(z, dict) and text_ok(z.get("label")) and all(
             isinstance(z.get(k), list) and len(z[k]) == 2 and all(isinstance(v, int) and v >= 0 for v in z[k])
             for k in ("from", "to"))
@@ -169,7 +178,7 @@ def validate_graph(g, where, err, warn):
                     err(f"{where}: zones {zoned[(r, c)]} and {z['label']} both cover cell [{r}, {c}]; zones may not overlap.")
                 zoned[(r, c)] = z["label"]
     shapes = {n["id"]: n.get("shape") for n in nodes if isinstance(n, dict) and text_ok(n.get("id"))}
-    for e in g.get("edges") or []:
+    for e in as_list(g, "edges", where, err):
         if not isinstance(e, dict):
             err(f"{where}: every edge must be an object.")
             continue
@@ -313,7 +322,7 @@ def validate_extras(spec, pr, err, warn):
             err("permissions: needs `actors` (each with a `name`, an `auth` and an optional `change`) and `actions`.")
         else:
             seen = {}
-            for c in perm.get("cells") or []:
+            for c in as_list(perm, "cells", "permissions", err):
                 key = (c.get("actor"), c.get("action")) if isinstance(c, dict) else (None, None)
                 if not (one_of(key[0], actors) and one_of(key[1], actions)):
                     err(f"permissions: cell {key[0]} × {key[1]} names an unknown actor or action.")
@@ -328,7 +337,7 @@ def validate_extras(spec, pr, err, warn):
                     if seen.get((actor, action)) != 1:
                         err(f"permissions: {actor} × {action} needs exactly one cell.")
 
-    for i, x in enumerate(spec.get("excerpts") or [], 1):
+    for i, x in enumerate(as_list(spec, "excerpts", None, err), 1):
         where = f"excerpts: {x.get('title') or i}" if isinstance(x, dict) else f"excerpts: {i}"
         if not isinstance(x, dict) or not all(text_ok(x.get(k)) for k in ("file", "title", "why")):
             err(f"{where}: needs a `file`, a `title` and a `why`.")
@@ -380,19 +389,17 @@ def validate_extras(spec, pr, err, warn):
         if t.get("change") not in ("new", "changed"):
             err(f"{where}: `change` must be new or changed.")
         for level, _ in LEVELS:
-            items = t.get(level) or []
-            if not isinstance(items, list):
-                err(f"{where}: `{level}` must be a list.")
-                continue
-            for item in items:
+            for item in as_list(t, level, where, err):
                 if not isinstance(item, dict) or not text_ok(item.get("name")) or not text_ok(item.get("file")):
                     err(f"{where}: each {level} test needs a `name` and a `file`.")
                 elif private(item["file"], files.get(item["file"])):
                     err(f"{where}: {item['file']} {private(item['file'], files.get(item['file']))}; no test link points at it.")
+                elif files.get(item["file"], {}).get("status") == "D":
+                    err(f"{where}: {item['file']} is removed by this PR; list the test that replaces it.")
                 elif "line" in item and not (isinstance(item["line"], int) and item["line"] >= 1):
                     err(f"{where}: `line` of {item['name']} must be a line number from 1.")
 
-    for i, lim in enumerate(spec.get("limits") or [], 1):
+    for i, lim in enumerate(as_list(spec, "limits", None, err), 1):
         if not isinstance(lim, dict) or not text_ok(lim.get("text")) or not text_ok(lim.get("source")):
             err(f"limits: entry {i} needs a `text` and the `source` in the PR that documents it.")
         elif ("file" in lim and not text_ok(lim["file"])) or ("line" in lim and not (
@@ -419,8 +426,11 @@ def validate(spec, pr):
         cells = validate_graph(spec["overview"], "overview", err, warn)
         if cells and (max(r for r, _ in cells) > 2 or max(c for _, c in cells) > 5):
             warn("overview: keep it to 3 rows and 6 columns so it fits the header.")
-        for n in (spec["overview"].get("nodes") or []) if isinstance(spec["overview"], dict) else []:
+        nodes = spec["overview"].get("nodes") if isinstance(spec["overview"], dict) else None
+        for n in nodes if isinstance(nodes, list) else []:  # validate_graph reported any wrong type
             for path in (n.get("files") or []) if isinstance(n, dict) and isinstance(n.get("files"), list) else []:
+                if not isinstance(path, str):
+                    continue
                 if path in files:
                     overview_files.add(path)
                 else:
@@ -446,10 +456,12 @@ def validate(spec, pr):
         err("`story` is required: a before/after `figure` and up to four `points`.")
     else:
         validate_graph(story["figure"], "story.figure", err, warn)
-        zones = {z.get("label") for z in story["figure"].get("zones") or [] if isinstance(z, dict)} if isinstance(story["figure"], dict) else set()
+        figure_zones = story["figure"].get("zones") if isinstance(story["figure"], dict) else None
+        zones = ({z["label"] for z in figure_zones if isinstance(z, dict) and text_ok(z.get("label"))}
+                 if isinstance(figure_zones, list) else set())
         if not {"Before", "After"} <= zones:
             warn("story.figure: draw it as two zones labelled Before and After.")
-        points = story.get("points") or []
+        points = as_list(story, "points", "story", err)
         if len(points) > 4:
             warn(f"story: {len(points)} points; keep it to four.")
         for i, p in enumerate(points, 1):
@@ -482,7 +494,7 @@ def validate(spec, pr):
                 validate_diagram(f["diagram"], f"{where} figure {i}", err, warn)
 
     listed = set()
-    for i, entry in enumerate(spec.get("files") or [], 1):
+    for i, entry in enumerate(as_list(spec, "files", None, err), 1):
         if not isinstance(entry, dict) or not all(text_ok(entry.get(k)) for k in ("path", "role", "note")):
             err(f"files: entry {i} needs a `path`, a `role` and a `note`.")
         elif entry["path"] not in files:
@@ -662,7 +674,7 @@ def tests_table(spec, pr):
             for item in t.get(level) or []:
                 f, line = files.get(item["file"]), item.get("line")
                 if f:
-                    href = file_link(pr, f) + (f"#L{line}" if line and f["status"] != "D" else "")
+                    href = file_link(pr, f) + (f"#L{line}" if line else "")
                     existing = ""
                 else:
                     href, existing = blob(pr, item["file"], line), ' <span class="tag existing">existing</span>'

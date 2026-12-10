@@ -77,6 +77,11 @@ class Render(unittest.TestCase):
         s["tests"][0]["unit"].append({"name": "test_env", "file": ".env"})
         self.assertError(s, r"^tests: Mark an order paid: \.env may hold secrets; no test link points at it")
 
+    def test_a_test_in_a_removed_file_is_not_coverage(self):
+        s = spec()
+        s["tests"][0]["unit"].append({"name": "test_export", "file": "src/legacy/export.py"})
+        self.assertError(s, r"^tests: Mark an order paid: src/legacy/export\.py is removed by this PR")
+
     def test_every_permission_pair_needs_one_cell(self):
         s = spec()
         s["permissions"]["cells"].pop()
@@ -133,6 +138,24 @@ class Render(unittest.TestCase):
         s["permissions"]["cells"][0]["actor"] = ["Customer"]
         self.assertError(s, r"^overview: node 1 needs an `id`")
         self.assertError(s, r"^permissions: cell \['Customer'\] × view an order names an unknown actor")
+        wrong = (
+            (lambda s: s["overview"].update(nodes=5), r"^overview: `nodes` must list"),
+            (lambda s: node(s["overview"], "routes").update(files=[{}]), r"^overview: node routes: `files` must be a list of strings"),
+            (lambda s: s["overview"].update(zones=5), r"^overview: `zones` must be a list"),
+            (lambda s: s["overview"].update(edges=5), r"^overview: `edges` must be a list"),
+            (lambda s: s["permissions"].update(cells=5), r"^permissions: `cells` must be a list"),
+            (lambda s: s.update(excerpts=5), r"^`excerpts` must be a list"),
+            (lambda s: s.update(limits=5), r"^`limits` must be a list"),
+            (lambda s: s.update(files=5), r"^`files` must be a list"),
+            (lambda s: s["story"].update(points=5), r"^story: `points` must be a list"),
+            (lambda s: s["story"]["figure"].update(zones=5), r"^story\.figure: `zones` must be a list"),
+            (lambda s: s["story"]["figure"]["zones"][0].update(label=["Before"]), r"^story\.figure: zone"),
+        )
+        for change, pattern in wrong:
+            with self.subTest(pattern=pattern):
+                s = spec()
+                change(s)
+                self.assertError(s, pattern)
 
     def test_map_cards_name_files_by_their_shortest_distinct_tail(self):
         self.assertEqual(render.short_names(["a/x/y.py", "b/x/y.py", "b/xy.py", "c/z.py"]),

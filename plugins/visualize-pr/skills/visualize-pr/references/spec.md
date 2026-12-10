@@ -84,7 +84,8 @@ GitHub sent no patch to compare with.
 `tests` has one row per use case the PR adds or changes: `{use_case, change: new|changed, unit,
 integration, e2e}`, each level a list of `{name, file, line?}`. Include existing tests that cover the
 use case; a file outside the PR is marked "existing" (a test in a file the PR changes reads as part
-of the PR, even when the test itself is older). Leave a level empty when you found no test:
+of the PR, even when the test itself is older). A test in a file the PR removes covers nothing at
+head and is an error. Leave a level empty when you found no test:
 it reads "none found". The levels are defined in `reading-prs.md`.
 
 `limits` lists only what the PR itself documents as left out or limited, each with its `source`
