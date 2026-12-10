@@ -1,0 +1,177 @@
+{
+  "context": "Orders get an explicit `status` instead of a `paid` flag, and every status change is written to an audit table in the same transaction.",
+  "figures": {
+    "contracts": {"value": "2", "detail": "`OrderStatus` replaces `paid`; `PATCH /orders/{id}/status` is new"},
+    "load": {"value": "~40 lines", "detail": "of code to review, out of 526 changed; the rest is the lock file, tests and docs"},
+    "tests": {"value": "3 use cases", "detail": "2 with unit tests, 1 with an integration test"},
+    "deps": {"value": "0", "detail": "new dependencies or external calls"}
+  },
+  "highlight": {"figure": "contracts", "source": "the PR description"},
+  "overview": {
+    "kind": "graph",
+    "zones": [{"id": "orders", "label": "Orders", "from": [1, 1], "to": [1, 2]}],
+    "nodes": [
+      {"id": "client", "at": [0, 0], "shape": "actor", "label": "Client"},
+      {"id": "routes", "at": [0, 1], "shape": "box", "label": "Order routes", "sub": "src/api", "change": "changed", "files": ["src/api/routes.py"]},
+      {"id": "config", "at": [0, 2], "shape": "doc", "label": "secrets.yaml", "files": ["config/secrets.yaml"]},
+      {"id": "legacy", "at": [1, 0], "shape": "box", "label": "Paid export", "change": "removed", "files": ["src/legacy/export.py"]},
+      {"id": "model", "at": [1, 1], "shape": "box", "label": "Order model", "change": "changed", "files": ["src/orders/model.py", "src/orders/status.py"]},
+      {"id": "repo", "at": [1, 2], "shape": "box", "label": "OrderRepository", "change": "new", "files": ["src/orders/repository.py"]},
+      {"id": "db", "at": [2, 2], "shape": "store", "label": "orders, order_audit", "change": "changed", "files": ["migrations/0002_order_status.sql"]}
+    ],
+    "edges": [
+      {"from": "client", "to": "routes", "label": "PATCH status", "style": "call", "change": "new"},
+      {"from": "routes", "to": "config", "label": "API key", "style": "reads"},
+      {"from": "routes", "to": "model", "label": "mark_paid()", "style": "call"},
+      {"from": "legacy", "to": "model", "label": "paid", "style": "reads", "change": "removed"},
+      {"from": "model", "to": "repo", "label": "save", "style": "call", "change": "new"},
+      {"from": "repo", "to": "db", "label": "UPDATE + INSERT", "style": "call", "change": "new"}
+    ]
+  },
+  "story": {
+    "headline": "A paid flag becomes a status with a history",
+    "figure": {
+      "kind": "graph",
+      "zones": [{"id": "before", "label": "Before", "from": [0, 0], "to": [0, 0]}, {"id": "after", "label": "After", "from": [0, 1], "to": [0, 3]}],
+      "nodes": [
+        {"id": "old", "at": [0, 0], "shape": "box", "label": "Order", "sub": "paid: bool"},
+        {"id": "order", "at": [0, 1], "shape": "box", "label": "Order", "sub": "status", "change": "changed"},
+        {"id": "status", "at": [0, 2], "shape": "box", "label": "OrderStatus", "change": "new"},
+        {"id": "audit", "at": [0, 3], "shape": "store", "label": "order_audit", "change": "new"}
+      ],
+      "edges": [
+        {"from": "order", "to": "status", "style": "owns"},
+        {"from": "status", "to": "audit", "label": "each change", "style": "call", "change": "new"}
+      ]
+    },
+    "points": [
+      {"text": "An order no longer has a `paid` flag: it has one of three statuses."},
+      {"text": "Every status change writes an audit row in the same transaction.", "why": "So the audit never lags behind the order.", "why_source": "commit f5e6d7c8b"},
+      {"text": "Clients set the status through a new `PATCH` route."}
+    ]
+  },
+  "data_model": {
+    "headline": "`Order` holds an `OrderStatus` instead of a flag",
+    "figures": [{
+      "caption": "Domain types, `src/orders/`. Select a box with four squares to see where its data lives.",
+      "diagram": {
+        "kind": "graph",
+        "nodes": [
+          {"id": "order", "at": [0, 0], "shape": "class", "label": "Order", "stereotype": "dataclass", "file": "model.py", "change": "changed",
+           "fields": ["id: int", "customer: str", "status: OrderStatus «new»", "paid: bool «removed»"], "methods": ["mark_paid() «new»", "total()"],
+           "lives": {"disk": "orders table", "memory": "one request", "wire": "JSON in the PATCH response", "logs": ""}},
+          {"id": "status", "at": [0, 1], "shape": "class", "label": "OrderStatus", "stereotype": "enum", "file": "status.py", "change": "new",
+           "fields": ["PENDING", "PAID", "SHIPPED"]},
+          {"id": "repo", "at": [1, 0], "shape": "class", "label": "OrderRepository", "file": "repository.py", "change": "new",
+           "methods": ["set_status(order_id, status)"]}
+        ],
+        "edges": [
+          {"from": "order", "to": "status", "style": "owns", "ends": ["", "1"]},
+          {"from": "repo", "to": "order", "label": "writes", "style": "reads"}
+        ]
+      }
+    }]
+  },
+  "persistence": {
+    "headline": "A new audit table, written with every status change",
+    "figures": [{
+      "caption": "Schema after `migrations/0002_order_status.sql`.",
+      "diagram": {
+        "kind": "graph",
+        "nodes": [
+          {"id": "orders", "at": [0, 0], "shape": "table", "label": "orders", "change": "changed",
+           "fields": ["id integer PK", "status text «new»", "paid boolean «removed»"],
+           "lives": {"disk": "SQLite file", "memory": "", "wire": "", "logs": "status changes at INFO"}},
+          {"id": "audit", "at": [0, 1], "shape": "table", "label": "order_audit", "change": "new",
+           "fields": ["id integer PK", "order_id integer FK", "status text", "at timestamp"]}
+        ],
+        "edges": [{"from": "orders", "to": "audit", "label": "order_id", "style": "owns", "ends": ["1", "0..*"], "change": "new"}]
+      }
+    }]
+  },
+  "interactions": {
+    "headline": "One request, one transaction, two writes",
+    "figures": [{
+      "caption": "Setting a status. Both writes share the transaction opened by `with self.db`.",
+      "diagram": {
+        "kind": "sequence",
+        "lanes": [{"id": "client", "name": "Client", "sub": "browser"}, {"id": "routes", "name": "routes.py", "sub": "set_status()"},
+                  {"id": "repo", "name": "OrderRepository", "sub": "set_status()"}, {"id": "db", "name": "Database", "sub": "SQLite"}],
+        "steps": [
+          {"type": "call", "from": "client", "to": "routes", "label": "PATCH /orders/7/status", "change": "new"},
+          {"type": "call", "from": "routes", "to": "repo", "label": "set_status(7, PAID)", "change": "new"},
+          {"type": "alt", "label": "the order exists"},
+          {"type": "call", "from": "repo", "to": "db", "label": "UPDATE orders"},
+          {"type": "call", "from": "repo", "to": "db", "label": "INSERT order_audit", "change": "new"},
+          {"type": "return", "from": "repo", "to": "routes", "label": "status"},
+          {"type": "else", "label": "no such order"},
+          {"type": "return", "from": "repo", "to": "routes", "label": "KeyError", "error": true},
+          {"type": "end"},
+          {"type": "return", "from": "routes", "to": "client", "label": "200 or 404"}
+        ]
+      }
+    }]
+  },
+  "permissions": {
+    "headline": "Customers can no longer set a status; admins now can",
+    "actors": [{"name": "Customer", "auth": "session cookie"}, {"name": "Admin", "auth": "API key", "change": "changed"}],
+    "actions": ["view an order", "set a status"],
+    "cells": [
+      {"actor": "Customer", "action": "view an order", "access": "allowed"},
+      {"actor": "Customer", "action": "set a status", "access": "denied", "change": "changed", "was": "allowed"},
+      {"actor": "Admin", "action": "view an order", "access": "allowed"},
+      {"actor": "Admin", "action": "set a status", "access": "allowed", "change": "new"}
+    ]
+  },
+  "extra": {
+    "name": "Lifecycle",
+    "headline": "An order moves through three statuses",
+    "figures": [{
+      "caption": "`OrderStatus` transitions.",
+      "diagram": {
+        "kind": "graph",
+        "nodes": [
+          {"id": "start", "at": [0, 0], "shape": "start"},
+          {"id": "pending", "at": [0, 1], "shape": "state", "label": "PENDING"},
+          {"id": "paid", "at": [0, 2], "shape": "state", "label": "PAID", "change": "new"},
+          {"id": "shipped", "at": [0, 3], "shape": "state", "label": "SHIPPED"},
+          {"id": "end", "at": [0, 4], "shape": "end"}
+        ],
+        "edges": [
+          {"from": "start", "to": "pending", "style": "call"},
+          {"from": "pending", "to": "paid", "label": "mark_paid()", "style": "call", "change": "new"},
+          {"from": "paid", "to": "shipped", "label": "ship()", "style": "call"},
+          {"from": "shipped", "to": "end", "style": "call"}
+        ]
+      }
+    }]
+  },
+  "files": [
+    {"path": "src/orders/model.py", "role": "Domain", "note": "`Order.status` replaces `paid`; adds `mark_paid()`."},
+    {"path": "src/orders/status.py", "role": "Domain", "note": "Renamed; the enum becomes `OrderStatus`."},
+    {"path": "src/orders/repository.py", "role": "Persistence", "note": "New: `set_status` updates the order and inserts an audit row."},
+    {"path": "migrations/0002_order_status.sql", "role": "Persistence", "note": "Adds `orders.status` and the `order_audit` table."},
+    {"path": "src/api/routes.py", "role": "API", "note": "New `PATCH /orders/{id}/status` route."},
+    {"path": "src/legacy/export.py", "role": "Removed", "note": "The paid-orders export goes."},
+    {"path": "config/secrets.yaml", "role": "Configuration", "note": "Renames the API key entry."},
+    {"path": "tests/test_orders.py", "role": "Tests", "note": "Status changes and the audit row."},
+    {"path": "docs/orders.md", "role": "Docs", "note": "Documents the statuses."}
+  ],
+  "excerpts": [
+    {"file": "src/api/routes.py", "title": "The route takes a status", "reason": "signature",
+     "why": "Clients send one of the `OrderStatus` names instead of calling `mark_paid`.",
+     "segments": [{"start": 20, "code": " @app.patch(\"/orders/<int:order_id>/status\")\n-def mark_paid(order_id):\n+def set_status(order_id):\n+    status = OrderStatus[request.json[\"status\"]]"}]},
+    {"file": "src/orders/repository.py", "title": "Both writes share one transaction", "reason": "write", "new_file": true,
+     "why": "`with self.db` wraps the update and the audit insert.",
+     "segments": [{"start": 8, "code": "    def set_status(self, order_id, status):\n        with self.db:\n            self.db.execute(\"UPDATE orders SET status = ? WHERE id = ?\", (status, order_id))\n            self.db.execute(\"INSERT INTO order_audit (order_id, status) VALUES (?, ?)\", (order_id, status))"}]}
+  ],
+  "tests": [
+    {"use_case": "Mark an order paid", "change": "changed",
+     "unit": [{"name": "test_mark_paid", "file": "tests/test_orders.py", "line": 1}],
+     "integration": [{"name": "test_status_round_trip", "file": "tests/test_db.py", "line": 40}], "e2e": []},
+    {"use_case": "Audit every status change", "change": "new",
+     "unit": [{"name": "test_audit_row", "file": "tests/test_orders.py", "line": 2}], "integration": [], "e2e": []},
+    {"use_case": "Set a status over HTTP", "change": "new", "unit": [], "integration": [], "e2e": []}
+  ],
+  "limits": [{"text": "Statuses only move forward: a shipped order cannot go back.", "source": "PR description"}]
+}

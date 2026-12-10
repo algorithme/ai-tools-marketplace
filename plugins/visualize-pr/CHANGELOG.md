@@ -6,6 +6,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-10
+
+### Changed
+- The page follows the reviewed design: the PR title with four figures (interface changes, code to
+  review, tests, dependencies) and the overview in the header, a menu that marks the section in
+  view, and full-width sections answering one question each, in a fixed order.
+- An SVG drawing kit inlined in the page draws every diagram from a JSON spec: boxes on grid
+  cells with optional `exit`, `enter` and `via` hints, sequence diagrams from a step list, class
+  and table boxes with tinted member rows, and a "where data lives" pop-over that opens on hover,
+  focus or tap (ADR 0008).
+- No diff is embedded: every file is a GitHub link, grouped by role, and the overview's components
+  reappear as cards listing their files; short pasted excerpts link to their exact lines (ADR 0009).
+- The page spec is v2 (`references/spec.md`); `steps`, `diagram_file` and `file_notes` are gone.
+- `check_render.py` reports the kit's errors, overlaps, unreachable pop-over boxes, figures that
+  scroll and figures that run too tall.
+
+### Added
+- Permissions, tests (use case × unit, integration, end-to-end) and limits sections, the latter
+  only as the PR documents them; a source line names the diff and commit the page was built from.
+- Tests for the kit (Node) and for `render.py` and `check_render.py` (Python), run by `validate.sh`.
+
+### Removed
+- Mermaid and DOMPurify, and the diagram templates: the page loads no third-party script, only fonts.
+- The diff pop-ups, the package map and the zoom dialog.
+
 ## [0.1.0] — 2026-12-06
 
 ### Added

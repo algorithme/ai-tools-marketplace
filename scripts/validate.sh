@@ -9,6 +9,7 @@
 #          6. Claude plugin validate   — best-effort (requires claude CLI)
 #          7. Codex package checks and regression tests (Python 3 standard library)
 #          8. Ponytail hook regression tests (Node.js 24+ built-in test runner)
+#          9. visualize-pr drawing-kit tests (Node.js 24+) and render tests (Python 3 standard library)
 #
 # Exit codes: 0 = all blocking checks passed, 1 = at least one check failed.
 # See adr/0003-validation-and-ci.md for rationale.
@@ -209,6 +210,30 @@ if command -v node > /dev/null 2>&1 && node -e 'process.exit(Number(process.vers
   fi
 else
   fail "Node.js 24 or newer is required for Ponytail hook validation"
+fi
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 9. visualize-pr drawing kit
+# ──────────────────────────────────────────────────────────────────────────────
+echo ""
+echo "── 9. visualize-pr ──"
+if command -v node > /dev/null 2>&1 && node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'; then
+  if node --test "$ROOT/plugins/visualize-pr/tests/kit.test.cjs"; then
+    pass "visualize-pr drawing-kit tests"
+  else
+    fail "visualize-pr drawing-kit tests"
+  fi
+else
+  fail "Node.js 24 or newer is required for the visualize-pr drawing-kit tests"
+fi
+if command -v python3 > /dev/null 2>&1; then
+  if python3 -B -m unittest discover -s "$ROOT/plugins/visualize-pr/tests" -p 'test_*.py'; then
+    pass "visualize-pr render tests"
+  else
+    fail "visualize-pr render tests"
+  fi
+else
+  fail "python3 is required for the visualize-pr render tests"
 fi
 
 # ──────────────────────────────────────────────────────────────────────────────

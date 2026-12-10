@@ -1,0 +1,156 @@
+{
+ "repo": "acme/shop",
+ "number": 7,
+ "title": "Orders get a status and an audit trail",
+ "url": "https://github.com/acme/shop/pull/7",
+ "state": "OPEN",
+ "author": "ana",
+ "base": "main",
+ "head": "feat/order-status",
+ "head_sha": "4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+ "created_at": "2026-12-01T10:00:00Z",
+ "additions": 308,
+ "deletions": 218,
+ "changed_files": 10,
+ "labels": [],
+ "commit_count": 2,
+ "body": "Replaces the `paid` flag with an explicit status. The API contract changes: clients send a status. Statuses only move forward: a shipped order cannot go back.",
+ "commits": [
+  {
+   "oid": "a1b2c3d4e",
+   "headline": "Add OrderStatus",
+   "body": ""
+  },
+  {
+   "oid": "f5e6d7c8b",
+   "headline": "Audit status changes",
+   "body": "Same transaction, so the audit never lags."
+  }
+ ],
+ "issues": [],
+ "comments": [],
+ "reviews": [],
+ "review_comments": [],
+ "files": [
+  {
+   "path": "src/orders/model.py",
+   "previous_path": null,
+   "status": "M",
+   "additions": 4,
+   "deletions": 1,
+   "category": "model",
+   "sensitive": false,
+   "patch": "@@ -8,7 +8,11 @@ from .status import OrderStatus\n @dataclass\n class Order:\n     id: int\n     customer: str\n-    paid: bool\n+    status: OrderStatus  # SENTINEL_PATCH_LINE_do_not_embed\n+\n+    def mark_paid(self):\n+        self.status = OrderStatus.PAID\n \n     def total(self):\n         return sum(line.amount for line in self.lines)",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/src/orders/model.py"
+  },
+  {
+   "path": "src/orders/status.py",
+   "previous_path": "src/orders/states.py",
+   "status": "R",
+   "additions": 3,
+   "deletions": 3,
+   "category": "model",
+   "sensitive": false,
+   "patch": "@@ -1,3 +1,3 @@\n-class States:\n+class OrderStatus(Enum):",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/src/orders/status.py"
+  },
+  {
+   "path": "src/orders/repository.py",
+   "previous_path": null,
+   "status": "A",
+   "additions": 12,
+   "deletions": 0,
+   "category": "persistence",
+   "sensitive": false,
+   "patch": "@@ -0,0 +1,12 @@\n+\"\"\"Order persistence: every status change is audited.\"\"\"\n+\n+\n+class OrderRepository:\n+    def __init__(self, db):\n+        self.db = db\n+\n+    def set_status(self, order_id, status):\n+        with self.db:\n+            self.db.execute(\"UPDATE orders SET status = ? WHERE id = ?\", (status, order_id))\n+            self.db.execute(\"INSERT INTO order_audit (order_id, status) VALUES (?, ?)\", (order_id, status))\n+        return status",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/src/orders/repository.py"
+  },
+  {
+   "path": "migrations/0002_order_status.sql",
+   "previous_path": null,
+   "status": "A",
+   "additions": 9,
+   "deletions": 0,
+   "category": "persistence",
+   "sensitive": false,
+   "patch": "@@ -0,0 +1,2 @@\n+ALTER TABLE orders ADD COLUMN status text;\n+CREATE TABLE order_audit (id integer primary key);",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/migrations/0002_order_status.sql"
+  },
+  {
+   "path": "src/api/routes.py",
+   "previous_path": null,
+   "status": "M",
+   "additions": 9,
+   "deletions": 3,
+   "category": "api",
+   "sensitive": false,
+   "patch": "@@ -20,3 +20,4 @@\n @app.patch(\"/orders/<int:order_id>/status\")\n-def mark_paid(order_id):\n+def set_status(order_id):\n+    status = OrderStatus[request.json[\"status\"]]\n     return repo.set_status(order_id, status)",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/src/api/routes.py"
+  },
+  {
+   "path": "src/legacy/export.py",
+   "previous_path": null,
+   "status": "D",
+   "additions": 0,
+   "deletions": 30,
+   "category": "code",
+   "sensitive": false,
+   "patch": "@@ -1,2 +0,0 @@\n-def export_paid():\n-    pass",
+   "patch_missing": false,
+   "blob_url": null
+  },
+  {
+   "path": "tests/test_orders.py",
+   "previous_path": null,
+   "status": "A",
+   "additions": 50,
+   "deletions": 0,
+   "category": "test",
+   "sensitive": false,
+   "patch": "@@ -0,0 +1,2 @@\n+def test_mark_paid():\n+    assert True",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/tests/test_orders.py"
+  },
+  {
+   "path": "docs/orders.md",
+   "previous_path": null,
+   "status": "A",
+   "additions": 20,
+   "deletions": 0,
+   "category": "docs",
+   "sensitive": false,
+   "patch": "@@ -0,0 +1 @@\n+# Orders",
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/docs/orders.md"
+  },
+  {
+   "path": "config/secrets.yaml",
+   "previous_path": null,
+   "status": "M",
+   "additions": 1,
+   "deletions": 1,
+   "category": "config/ci",
+   "sensitive": true,
+   "patch": null,
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/config/secrets.yaml"
+  },
+  {
+   "path": "package-lock.json",
+   "previous_path": null,
+   "status": "M",
+   "additions": 200,
+   "deletions": 180,
+   "category": "noise",
+   "sensitive": false,
+   "patch": null,
+   "patch_missing": false,
+   "blob_url": "https://github.com/acme/shop/blob/4f2a9c1d0b7e6a5f4e3d2c1b0a9f8e7d6c5b4a39/package-lock.json"
+  }
+ ]
+}

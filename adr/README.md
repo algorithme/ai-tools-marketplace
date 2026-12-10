@@ -13,6 +13,8 @@ This directory contains Architecture Decision Records (ADRs) for the `ai-tools-m
 | [0005](./0005-dual-runtime-grumpy.md) | Shared Grumpy package with separate runtime hooks | Accepted |
 | [0006](./0006-ponytail-mode-hooks.md) | Focused Ponytail adapter with conversation-isolated state | Accepted |
 | [0007](./0007-grumpy-ponytail-integration.md) | Grumpy coordinates optional Ponytail workflows | Accepted |
+| [0008](./0008-svg-drawing-kit-replaces-mermaid.md) | An SVG drawing kit replaces Mermaid in visualize-pr | Accepted |
+| [0009](./0009-links-and-excerpts-replace-diffs.md) | Links and pasted excerpts replace embedded diffs in visualize-pr | Accepted |
 
 ## When to write an ADR
 

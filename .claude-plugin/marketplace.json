@@ -58,7 +58,7 @@
     {
       "name": "visualize-pr",
       "source": "./plugins/visualize-pr",
-      "description": "Guided visual tour of a GitHub pull request: UML diagrams colour-coded by change and a package map with diff pop-ups, published as a Claude artifact and linked from the PR description.",
+      "description": "One visual page per GitHub pull request: key figures, an overview, and the story, data model, persistence and interactions drawn as diagrams colour-coded by change, every file a GitHub link, published as a Claude artifact and linked from the PR description.",
       "author": {
         "name": "Olivier Morel",
         "email": "olivier@devbox.ch"
