@@ -50,7 +50,8 @@ with jq, ajv-cli/ajv-formats, yq, and shellcheck available.
 
 The script validates JSON and runtime-specific schemas, manifest paths and
 identity/version agreement, YAML frontmatter, shell scripts, names, package
-validation regression tests, Grumpy hook tests, and Ponytail's Node hook tests. `claude plugin validate`
+validation regression tests, Grumpy hook tests, Ponytail's Node hook tests, and visualize-pr's
+drawing-kit and render tests. `claude plugin validate`
 remains best-effort.
 
 See [adr/0003](./adr/0003-validation-and-ci.md) for rationale.
@@ -103,7 +104,8 @@ claude plugin marketplace update olivier-vault
 
 ## Build / lint / test commands
 
-There is no build step. Validation, including Grumpy and Ponytail hook tests, runs through:
+There is no build step. Validation, including Grumpy and Ponytail hook tests and the visualize-pr
+drawing-kit and render tests, runs through:
 
 ```bash
 ./scripts/validate.sh
